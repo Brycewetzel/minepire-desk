@@ -1,0 +1,98 @@
+:root {
+  color-scheme: dark;
+  --bg: #090d12;
+  --panel: #111820;
+  --panel-2: #171f29;
+  --line: #26313d;
+  --text: #edf3f8;
+  --muted: #9aa8b5;
+  --accent: #e7b04a;
+  --accent-soft: rgba(231, 176, 74, 0.12);
+  font-family: "Segoe UI", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+button, input { font: inherit; }
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: 245px; padding: 24px 16px;
+  background: #0c1117; border-right: 1px solid var(--line);
+  display: flex; flex-direction: column;
+}
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 24px; }
+.brand-mark, .corporation-mark {
+  width: 42px; height: 42px; display: grid; place-items: center;
+  border: 1px solid var(--accent); color: var(--accent); font-weight: 800;
+  background: var(--accent-soft);
+}
+.brand span { display: block; color: var(--accent); font-size: 11px; letter-spacing: 4px; }
+nav { display: grid; gap: 5px; }
+.nav-item {
+  border: 0; border-left: 2px solid transparent; border-radius: 4px;
+  background: transparent; color: var(--muted); padding: 12px 13px;
+  text-align: left; cursor: pointer;
+}
+.nav-item:hover, .nav-item.active { color: var(--text); background: var(--panel); }
+.nav-item.active { border-left-color: var(--accent); }
+.access-status {
+  margin-top: auto; display: flex; gap: 10px; align-items: center;
+  border-top: 1px solid var(--line); padding: 18px 8px 0;
+}
+.access-status small { display: block; color: var(--muted); margin-top: 3px; }
+.status-dot, .live-indicator span { width: 8px; height: 8px; border-radius: 50%; background: #65c86f; }
+main { margin-left: 245px; min-height: 100vh; }
+.topbar {
+  height: 105px; display: flex; align-items: center; justify-content: space-between;
+  padding: 24px 36px; border-bottom: 1px solid var(--line);
+}
+.topbar h1 { margin: 3px 0 0; font-size: 24px; }
+.eyebrow { margin: 0; text-transform: uppercase; color: var(--accent); font-size: 11px; letter-spacing: 2px; }
+.live-indicator { color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.view { display: none; padding: 28px 36px 48px; }
+.view.active { display: block; }
+.toolbar { margin-bottom: 18px; }
+.toolbar label, .form-grid label { color: var(--muted); display: grid; gap: 8px; font-size: 13px; }
+input {
+  border: 1px solid var(--line); border-radius: 4px; background: #0d131a;
+  color: var(--text); padding: 10px 12px; outline: none;
+}
+input:focus { border-color: var(--accent); }
+.card-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+.metric-card, .panel {
+  border: 1px solid var(--line); background: var(--panel); border-radius: 6px;
+}
+.metric-card { padding: 20px; display: grid; gap: 8px; }
+.metric-card span, .metric-card small { color: var(--muted); }
+.metric-card strong { font-size: 28px; }
+.panel { margin-bottom: 14px; padding: 22px; }
+.panel h2 { margin-top: 0; }
+.muted { color: var(--muted); }
+.form-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: end; }
+button {
+  border: 1px solid var(--accent); border-radius: 4px; background: var(--accent);
+  color: #17130a; padding: 10px 14px; font-weight: 700; cursor: pointer;
+}
+button.secondary { background: transparent; color: var(--text); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+.result { margin-top: 18px; padding: 16px; background: var(--accent-soft); border-left: 3px solid var(--accent); }
+.inline-form { display: flex; gap: 8px; max-width: 520px; }
+.inline-form input { flex: 1; }
+.chip-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip { border: 1px solid var(--line); background: var(--panel-2); border-radius: 20px; padding: 8px 12px; }
+.table-list { display: grid; gap: 8px; }
+.session-row {
+  display: grid; grid-template-columns: 1.5fr 1fr 1fr 1fr;
+  border-top: 1px solid var(--line); padding: 12px 0;
+}
+.corporation-card { display: flex; align-items: center; gap: 12px; margin-top: 18px; }
+.corporation-card small { display: block; color: var(--muted); margin-top: 4px; }
+.activation-panel { max-width: 700px; }
+.plan-label { color: var(--accent); text-transform: uppercase; letter-spacing: 2px; font-size: 12px; }
+.activation-panel h2 { font-size: 36px; margin: 12px 0 8px; }
+.notice { border: 1px solid #6d5530; background: rgba(231, 176, 74, 0.08); padding: 12px; margin: 18px 0; }
+
+@media (max-width: 1000px) {
+  .sidebar { width: 210px; }
+  main { margin-left: 210px; }
+  .form-grid { grid-template-columns: repeat(2, 1fr); }
+}

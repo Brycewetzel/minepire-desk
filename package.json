@@ -1,0 +1,29 @@
+{
+  "name": "minepire-desk",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Minepire Desk Windows companion for EVE Online",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test",
+    "dist:win": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^37.2.6",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.minepire.desk",
+    "productName": "Minepire Desk",
+    "asar": true,
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis",
+      "artifactName": "MinepireDesk-${version}-Setup.${ext}"
+    }
+  }
+}

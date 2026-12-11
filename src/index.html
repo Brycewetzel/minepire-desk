@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Minepire Desk</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">M</div>
+        <div>
+          <strong>Minepire</strong>
+          <span>DESK</span>
+        </div>
+      </div>
+
+      <nav aria-label="Application views">
+        <button class="nav-item active" data-view="ratting">
+          <span>Ratting Activity</span>
+        </button>
+        <button class="nav-item" data-view="sessions">
+          <span>My Ratting Sessions</span>
+        </button>
+        <button class="nav-item" data-view="buyback">
+          <span>Buyback Calculator</span>
+        </button>
+        <button class="nav-item" data-view="watchlist">
+          <span>Market Watchlist</span>
+        </button>
+        <button class="nav-item" data-view="alliance">
+          <span>Pilot &amp; Alliance</span>
+        </button>
+        <button class="nav-item" data-view="activation">
+          <span>Lifetime Access</span>
+        </button>
+      </nav>
+
+      <div class="access-status">
+        <span class="status-dot"></span>
+        <div>
+          <strong>Free access mode</strong>
+          <small>No wallet connection</small>
+        </div>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">Minepire operations</p>
+          <h1 id="view-title">Ratting Activity</h1>
+        </div>
+        <div class="live-indicator"><span></span> Offline-safe tools</div>
+      </header>
+
+      <section class="view active" id="ratting">
+        <div class="toolbar">
+          <label>
+            Solar system
+            <input id="system-search" type="text" placeholder="Search system" />
+          </label>
+        </div>
+        <div class="card-grid">
+          <article class="metric-card">
+            <span>Hourly NPC kills</span>
+            <strong id="npc-kills">--</strong>
+            <small>Public EVE data feed</small>
+          </article>
+          <article class="metric-card">
+            <span>Ship losses</span>
+            <strong id="ship-losses">--</strong>
+            <small>System sample</small>
+          </article>
+          <article class="metric-card">
+            <span>Pod losses</span>
+            <strong id="pod-losses">--</strong>
+            <small>System sample</small>
+          </article>
+        </div>
+        <article class="panel">
+          <h2>Regional ranking</h2>
+          <p class="muted">
+            Add a public EVE kill feed before release. Until then, this view does
+            not present fabricated live data.
+          </p>
+        </article>
+      </section>
+
+      <section class="view" id="sessions">
+        <div class="panel">
+          <h2>Log a ratting session</h2>
+          <form id="session-form" class="form-grid">
+            <label>Solar system <input name="system" required /></label>
+            <label>Bounty ISK <input name="bounty" type="number" min="0" required /></label>
+            <label>Duration (minutes) <input name="minutes" type="number" min="1" required /></label>
+            <label>NPC kills <input name="kills" type="number" min="0" required /></label>
+            <button type="submit">Save session</button>
+          </form>
+        </div>
+        <div class="panel">
+          <h2>Saved sessions</h2>
+          <div id="session-list" class="table-list"></div>
+        </div>
+      </section>
+
+      <section class="view" id="buyback">
+        <div class="panel">
+          <h2>Buyback estimate</h2>
+          <form id="buyback-form" class="form-grid">
+            <label>Quantity <input name="quantity" type="number" min="0" step="1" required /></label>
+            <label>Lowest station sell ISK/unit <input name="price" type="number" min="0" step="0.01" required /></label>
+            <label>Payout <input name="payout" type="number" min="0" max="100" value="90" required /></label>
+            <button type="submit">Calculate</button>
+          </form>
+          <div class="result" id="buyback-result">Enter a quantity and price.</div>
+        </div>
+      </section>
+
+      <section class="view" id="watchlist">
+        <div class="panel">
+          <h2>Market watchlist</h2>
+          <form id="watchlist-form" class="inline-form">
+            <input name="item" placeholder="Item name" required />
+            <button type="submit">Add</button>
+          </form>
+          <div id="watchlist-list" class="chip-list"></div>
+        </div>
+      </section>
+
+      <section class="view" id="alliance">
+        <div class="panel">
+          <h2>MINEPIRE ALLIANCE</h2>
+          <p class="muted">Public alliance identity and directory.</p>
+          <div class="corporation-card">
+            <div class="corporation-mark">M</div>
+            <div>
+              <strong>Minepire Corporation</strong>
+              <small>Alliance executor corporation</small>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="activation">
+        <div class="panel activation-panel">
+          <span class="plan-label">Lifetime activation</span>
+          <h2>500,000,000 ISK</h2>
+          <p>
+            Outside-pilot activation is processed through an approved Minepire
+            contract and verified against Contracts wallet Division 6.
+          </p>
+          <div class="notice">
+            Paid checkout is disabled until a signed release and independent
+            contract verification are configured.
+          </div>
+          <button id="activation-button" class="secondary" disabled>
+            Activation unavailable
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
