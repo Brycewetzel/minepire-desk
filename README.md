@@ -1,57 +1,110 @@
-# Minepire Desk
+<div align="center">
 
-Minepire Desk is a Windows companion app for EVE Online pilots. It brings
-market research and pilot utilities into one desktop workspace, taking broad
-product inspiration from community EVE tool suites and industry managers.
+# MINEPIRE DESK
 
-The current build includes a public ESI market browser for five major trade
-regions, a recent system-activity ranking and lookup, a locally saved market
-watchlist, and a manual ratting-session log. It does not yet include SSO,
-character or corporation data, industry planning, automatic updates, or paid
-activation.
+### New Eden intelligence, in a Minepire operations console.
 
-The app's visual theme follows [minepire.online](https://minepire.online/):
-deep navy surfaces, mint highlights, restrained gold accents, and condensed
-display typography.
+An early-stage Windows companion for EVE Online, styled to match
+[minepire.online](https://minepire.online/).
 
-## Safety
+<a href="https://minepire.online/"><strong>VISIT MINEPIRE ONLINE ↗</strong></a>
 
-- Public market and system-activity data is requested from EVE's official ESI.
-- No EVE account credentials, wallet access, or corporation access are
-  requested.
-- ESI access is isolated in the Electron main process; the renderer can call
-  only the specific public-data operations exposed by the preload bridge.
-- Remote scripts and website frames are disabled inside the app.
-- Watchlist and session data are stored locally on the user's device.
-- The application is an independent third-party project and is not affiliated
-  with or endorsed by CCP hf.
+<br />
+<br />
 
-## Development
+![Platform: Windows x64](https://img.shields.io/badge/platform-Windows%20x64-14292d?style=flat-square&labelColor=080d13)
+![Status: Early development](https://img.shields.io/badge/status-early%20development-cfac73?style=flat-square&labelColor=080d13)
+![Data: Public EVE ESI](https://img.shields.io/badge/data-public%20EVE%20ESI-6fe3d0?style=flat-square&labelColor=080d13)
+![Electron](https://img.shields.io/badge/desktop-Electron-46bda9?style=flat-square&labelColor=080d13)
 
-Requirements:
+</div>
 
-- Node.js 20 or newer
-- npm
+---
+
+> **Project status:** The source is in active development. There is no
+> signed, public release yet. The current Windows build is unsigned and some
+> planned tools and integrations are not implemented.
+
+## The current build
+
+| Tool | What it does | Data |
+|---|---|---|
+| **Regional Market Browser** | Look up an item’s active buy and sell orders across The Forge, Domain, Sinq Laison, Heimatar, and Metropolis. | Official public EVE ESI |
+| **Ratting Activity** | Browse systems by recent NPC kills or look up a system’s public activity. | Official public EVE ESI |
+| **Market Watchlist** | Save items and regions on this device and refresh their market results. | Local storage + public ESI |
+| **Ratting Session Log** | Record bounty, time, and kills; review estimated ISK/hour. | Local to this device |
+| **Buyback Calculator** | Estimate a payout from a quantity, price, and payout percentage. | User-entered values |
+| **Minepire Alliance** | A starting point for Minepire corporation and alliance information. | Static app content |
+
+### Planned, not available yet
+
+EVE SSO and character data, industry and blueprint planning, richer market
+history, automatic updates, a signed installer, and paid activation are not
+implemented. The app does not access personal or corporation wallets.
+
+## A familiar Minepire look
+
+The interface uses the same deep-navy surfaces, mint highlights, restrained
+gold accents, and condensed display typography as
+[minepire.online](https://minepire.online/).
+
+## Download and run
+
+There is not yet a public GitHub release. Developers can build the portable
+Windows x64 package from source:
+
+1. Install [Node.js 20 or newer](https://nodejs.org/).
+2. Clone this repository and open its folder.
+3. Run:
+
+   ```bash
+   npm install
+   npm run dist:win
+   ```
+
+4. Extract `dist/MinepireDesk-0.1.0-win-x64.zip` and run `Minepire Desk.exe`.
+
+The app is unsigned, so Windows SmartScreen may show a warning. A portable
+build is a folder-based app, not an installer. User data is stored separately
+in the Windows app data directory.
+
+## For contributors
 
 ```bash
 npm install
 npm start
-```
-
-Run tests:
-
-```bash
 npm test
 ```
 
-Build a portable Windows x64 package:
+Public ESI requests are made in Electron’s main process. The renderer can only
+call the narrowly exposed market and system-activity methods through the
+preload bridge. No EVE sign-in, wallet permission, remote script, or embedded
+website is used.
 
-```bash
-npm run dist:win
-```
+## Privacy and trust
 
-Extract the generated ZIP and run `Minepire Desk.exe`. This is a portable
-folder-based app, not an installer; user data remains in the Windows app data
-directory rather than inside the extracted folder. The executable is unsigned,
-so Windows SmartScreen may show a warning. A signed installer and automatic
-updates are not configured yet.
+- Public market and system activity comes from EVE’s official ESI.
+- No EVE account credentials, personal wallet, or corporation wallet access
+  are requested.
+- The market watchlist and session log stay on the local device.
+- This is an independent third-party project, not affiliated with or endorsed
+  by CCP hf. EVE Online and related materials are property of CCP hf.
+- Product references include [EVE Tools Suite](https://github.com/lacausecrypto/eve-tools-suite)
+  and [EVE Retroindustry](https://github.com/EVERetroIndustry/Eve-retroindustry);
+  this project has its own code and Minepire branding.
+
+## Repository access and license
+
+This repository is currently **private**. Its contents are visible only to
+people who have been granted access. There is no `LICENSE` file yet, so the
+source is not currently licensed for public reuse—even if the repository is
+later made public.
+
+---
+
+<div align="center">
+
+**MINEPIRE · MPIRC**
+*Every load counts. Build your own empire.*
+
+</div>
