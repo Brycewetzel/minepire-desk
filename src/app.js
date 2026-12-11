@@ -435,10 +435,11 @@ function renderPiResults(plan, production, market) {
       revenue,
       production.dailyOperatingCosts,
     );
-  const region = regionNames[plan.regionId];
-  const marketValue = revenue === null
-    ? `${formatIsk(market.matchedValue ?? 0)} ISK matched only`
-    : `${formatIsk(revenue)} ISK gross / day`;
+  const marketValue = market.error
+    ? "Unavailable"
+    : revenue === null
+      ? `${formatIsk(market.matchedValue ?? 0)} ISK matched only`
+      : `${formatIsk(revenue)} ISK gross / day`;
   const targetPriceLabel = market.error
     ? escapeHtml(market.error)
     : `${formatIsk(market.allowedUnits)} of ${formatIsk(production.targetProducedUnitsPerDay)} units/day allowed at ${plan.marketCapPercent}% of average daily volume`;
@@ -509,9 +510,10 @@ function buildPiChecklist(plan, production) {
     `Pilots: ${plan.pilots.join(", ")}`,
     "",
     "EXTRACTION COLONIES",
-    ...production.extractionColonies.map((colony) =>
-      `- ${colony.pilot}: ${colony.system} / ${colony.planet} · ${colony.resource} · ${colony.cycles} cycles per ${plan.colonies.find((item) => item.planet === colony.planet && item.system === colony.system)?.programHours ?? "?"}h program · first-cycle yield ${plan.colonies.find((item) => item.planet === colony.planet && item.system === colony.system)?.firstCycleYield ?? "?"}`,
-    ),
+    ...production.extractionColonies.map((colony, index) => {
+      const inputs = plan.colonies[index];
+      return `- ${colony.pilot}: ${colony.system} / ${colony.planet} · ${colony.resource} · ${colony.cycles} cycles per ${inputs.programHours}h program · first-cycle yield ${inputs.firstCycleYield}`;
+    }),
     "",
     "FACTORY CHECKLIST AT THE HUB PLANET",
     ...production.stages.map((stage) =>

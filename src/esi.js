@@ -124,9 +124,17 @@ async function getUniverseNames(typeIds) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(uniqueIds),
     });
+    if (!Array.isArray(response.data)) {
+      throw new Error("EVE ESI returned invalid universe-name data. Please try again later.");
+    }
     const names = new Map(
       response.data
-        .filter((entry) => entry.category === "inventory_type")
+        .filter((entry) =>
+          entry
+          && entry.category === "inventory_type"
+          && Number.isSafeInteger(entry.id)
+          && typeof entry.name === "string",
+        )
         .map((entry) => [entry.id, entry.name]),
     );
     return { value: names, expiresAt: response.expiresAt };
@@ -154,10 +162,12 @@ async function getUniverseTypeDetails(typeIds) {
         if (
           !response.data
           || response.data.type_id !== typeId
+          || typeof response.data.name !== "string"
+          || response.data.name.length === 0
           || !Number.isFinite(response.data.volume)
           || response.data.volume <= 0
         ) {
-          throw new Error(`EVE ESI returned invalid volume data for item ${typeId}.`);
+          throw new Error(`EVE ESI returned invalid item-type data for item ${typeId}.`);
         }
         return {
           value: {

@@ -128,6 +128,7 @@ function calculatePiProduction(plan, catalog, volumesByTypeId = {}) {
   const pilotNames = new Set(pilots.map((name) => name.toLowerCase()));
   const pilotColonyCounts = new Map(pilots.map((name) => [name, 0]));
   const colonyResults = [];
+  const assignedPlanets = new Set();
   let extractionSetupCapital = 0;
 
   for (const [index, colony] of colonies.entries()) {
@@ -151,6 +152,11 @@ function calculatePiProduction(plan, catalog, volumesByTypeId = {}) {
     ) {
       throw new Error(`Check pilot, system, planet, resource, storage, and setup cost for colony ${index + 1}.`);
     }
+    const planetKey = `${pilot.toLowerCase()}:${system.toLowerCase()}:${planet.toLowerCase()}`;
+    if (assignedPlanets.has(planetKey)) {
+      throw new Error(`Pilot ${pilot} has more than one extraction colony assigned to ${system} / ${planet}.`);
+    }
+    assignedPlanets.add(planetKey);
 
     const extraction = calculateExtractorProgram(
       Number(colony.firstCycleYield),
@@ -330,6 +336,13 @@ function calculatePiProduction(plan, catalog, volumesByTypeId = {}) {
   );
   const setupCapitalComplete = stages.every((stage) => Number.isFinite(stage.facility?.basePrice));
   const totalSetupCapital = extractionSetupCapital + factorySetupCapital + additionalSetupCapital;
+  if (
+    !Number.isFinite(factorySetupCapital)
+    || !Number.isFinite(extractionSetupCapital)
+    || !Number.isFinite(totalSetupCapital)
+  ) {
+    throw new Error("The setup capital total exceeds the supported number range.");
+  }
 
   const pilotAllocations = [...pilotColonyCounts].map(([pilot, extractionColonies]) => ({
     pilot,
@@ -444,7 +457,9 @@ function calculatePaybackDays(setupCapital, dailyGrossValue, dailyOperatingCosts
     return null;
   }
   const netDailyValue = dailyGrossValue - dailyOperatingCosts;
-  return netDailyValue > 0 ? setupCapital / netDailyValue : null;
+  if (netDailyValue <= 0) return null;
+  const paybackDays = setupCapital / netDailyValue;
+  return Number.isFinite(paybackDays) ? paybackDays : null;
 }
 
 const piCalculations = {

@@ -23,7 +23,7 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ---
 
-> **Project status:** Active development. The public [v0.4.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.4.0)
+> **Project status:** Active development. The public [v0.4.1 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.4.1)
 > is an unsigned Windows preview with public ESI route planning, local scan
 > comparison, a local dashboard, and a recipe-backed PI planner.
 
@@ -103,7 +103,7 @@ GIFs with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
-The latest public release is v0.4.0, an unsigned preview. Build the portable
+The latest public release is v0.4.1, an unsigned preview. Build the portable
 Windows x64 package from source:
 
 1. Install [Node.js 20 or newer](https://nodejs.org/).
@@ -115,7 +115,7 @@ Windows x64 package from source:
    npm run dist:win
    ```
 
-4. Extract `dist/MinepireDesk-0.4.0-win-x64.zip` and run `Minepire Desk.exe`.
+4. Extract `dist/MinepireDesk-0.4.1-win-x64.zip` and run `Minepire Desk.exe`.
 
 In **Inventory Appraiser**, paste one item and quantity per line, choose a
 trade region, then select whether you are buying from sell orders or selling
@@ -230,6 +230,14 @@ future work, not supported targets today.
 - [x] Add saved local plans, editable inputs, and a clear in-game checklist or
   export. Validate calculations with focused tests before presenting totals.
 - [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
+
+### 0.4.1 · Reliability patch
+
+- [x] Reject malformed ESI/SDE lookup responses and unsafe setup-cost totals.
+- [x] Prevent duplicate extraction colonies on the same pilot's planet.
+- [x] Keep market failures from appearing as zero-value quotes and map checklist
+  inputs to the correct extraction colony.
+- [x] Add focused ESI and PI regression tests and publish the patched build.
 
 ### Next · Local fitting and industry calculators
 

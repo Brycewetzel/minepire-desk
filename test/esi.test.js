@@ -5,6 +5,8 @@ const {
   getMarketHistory,
   getMarketOrders,
   getNavigationRoute,
+  getUniverseNames,
+  getUniverseTypeDetails,
 } = require("../src/esi");
 
 function jsonResponse(data, headers = {}) {
@@ -140,6 +142,77 @@ test("rejects invalid item IDs before requesting market history", async () => {
   await assert.rejects(
     getMarketHistory(0, 10000002),
     /valid EVE item/,
+  );
+});
+
+test("resolves and caches valid inventory type names from ESI", async (t) => {
+  const originalFetch = global.fetch;
+  let requests = 0;
+  global.fetch = async (url, options) => {
+    requests += 1;
+    assert.equal(new URL(url).pathname, "/latest/universe/names/");
+    assert.deepEqual(JSON.parse(options.body), [990001, 990002]);
+    return jsonResponse([
+      { category: "inventory_type", id: 990001, name: "Minepire Name Test A" },
+      { category: "solar_system", id: 990002, name: "Not an inventory type" },
+      { category: "inventory_type", id: 990002, name: "Minepire Name Test B" },
+    ]);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const [first, second] = await Promise.all([
+    getUniverseNames([990002, 990001, 990001]),
+    getUniverseNames([990001, 990002]),
+  ]);
+
+  assert.equal(requests, 1);
+  assert.deepEqual([...first], [
+    [990001, "Minepire Name Test A"],
+    [990002, "Minepire Name Test B"],
+  ]);
+  assert.deepEqual([...second], [...first]);
+});
+
+test("gets positive item volumes and rejects malformed ESI type details", async (t) => {
+  const originalFetch = global.fetch;
+  const requestedIds = [];
+  global.fetch = async (url) => {
+    const typeId = Number(new URL(url).pathname.split("/").at(-2));
+    requestedIds.push(typeId);
+    return jsonResponse({
+      type_id: typeId,
+      name: `Minepire Volume Test ${typeId}`,
+      volume: typeId === 990004 ? 0 : 1.25,
+    });
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const details = await getUniverseTypeDetails([990003, 990003]);
+  assert.deepEqual(details, [{
+    typeId: 990003,
+    name: "Minepire Volume Test 990003",
+    volume: 1.25,
+  }]);
+  assert.deepEqual(requestedIds, [990003]);
+  await assert.rejects(
+    getUniverseTypeDetails([990004]),
+    /invalid item-type data/,
+  );
+});
+
+test("rejects invalid universe lookup IDs before making ESI requests", async () => {
+  await assert.rejects(getUniverseNames([0]), /valid EVE item IDs/);
+  await assert.rejects(getUniverseTypeDetails([-1]), /valid EVE item IDs/);
+});
+
+test("rejects malformed ESI universe-name responses", async (t) => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => jsonResponse({ names: [] });
+  t.after(() => { global.fetch = originalFetch; });
+
+  await assert.rejects(
+    getUniverseNames([990006]),
+    /invalid universe-name data/,
   );
 });
 

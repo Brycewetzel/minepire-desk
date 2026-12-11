@@ -9,6 +9,50 @@ function jsonResponse(data) {
   });
 }
 
+test("rejects incomplete schematic records before making ESI requests", async (t) => {
+  const originalFetch = global.fetch;
+  const release = "20261211T110725Z";
+  let esiRequests = 0;
+  global.fetch = async (url) => {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.pathname.endsWith("/latest/")) {
+      return jsonResponse({
+        release,
+        tables: {
+          planetSchematics: {
+            jsonl: { url: `https://sde.evetech.net/tranquility/${release}/planetSchematics.jsonl` },
+          },
+          types: {
+            record: {
+              urlTemplate: `https://sde.evetech.net/tranquility/${release}/types/{key}.json`,
+            },
+          },
+        },
+      });
+    }
+    if (parsedUrl.pathname.endsWith("/planetSchematics.jsonl")) {
+      return new Response(`${JSON.stringify({
+        schematicID: 1,
+        cycleTime: 3600,
+        name: { en: "Incomplete recipe" },
+        types: [
+          { typeID: 2, isInput: true, quantity: 40 },
+          { typeID: 3, isInput: false, quantity: 5 },
+        ],
+      })}\n`, { status: 200 });
+    }
+    esiRequests += 1;
+    throw new Error(`Unexpected request: ${url}`);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  await assert.rejects(
+    getPlanetaryCatalog(),
+    /incomplete PI recipe data/,
+  );
+  assert.equal(esiRequests, 0);
+});
+
 test("loads recipe, commodity, and facility data from one official SDE release", async (t) => {
   const originalFetch = global.fetch;
   const release = "20261211T110725Z";

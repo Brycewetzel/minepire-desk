@@ -80,7 +80,17 @@ async function getPlanetaryCatalog() {
       && Number.isFinite(schematic.cycleTime)
       && schematic.cycleTime > 0
       && Array.isArray(schematic.types)
-      && schematic.types.length >= 2,
+      && schematic.types.length >= 2
+      && Array.isArray(schematic.pins)
+      && schematic.pins.length > 0
+      && schematic.pins.every((typeId) => Number.isSafeInteger(typeId) && typeId > 0)
+      && schematic.types.every((entry) =>
+        Number.isSafeInteger(entry.typeID)
+        && entry.typeID > 0
+        && typeof entry.isInput === "boolean"
+        && Number.isSafeInteger(entry.quantity)
+        && entry.quantity > 0,
+      ),
     )
   ) {
     throw new Error("The official EVE SDE returned incomplete PI recipe data.");

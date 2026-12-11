@@ -150,6 +150,34 @@ test("rejects a factory planet class that has no compatible SDE facilities", () 
   );
 });
 
+test("rejects duplicate extraction colonies on the same pilot's planet", () => {
+  const duplicatePlanetPlan = {
+    ...plan,
+    colonies: [
+      plan.colonies[0],
+      { ...plan.colonies[1], pilot: "Pilot One", planet: "jita iv" },
+    ],
+  };
+  assert.throws(
+    () => calculatePiProduction(duplicatePlanetPlan, catalog),
+    /more than one extraction colony/,
+  );
+});
+
+test("rejects setup-cost overflow instead of returning an infinite estimate", () => {
+  const extremePlan = {
+    ...plan,
+    colonies: plan.colonies.map((colony) => ({
+      ...colony,
+      setupCapital: 1e308,
+    })),
+  };
+  assert.throws(
+    () => calculatePiProduction(extremePlan, catalog),
+    /setup capital total exceeds/,
+  );
+});
+
 test("summarizes very large additional-pilot requirements without expanding one row per pilot", () => {
   const largePlan = {
     ...plan,
@@ -170,4 +198,5 @@ test("calculates a market cap and only reports payback for positive net daily va
   assert.equal(calculateMarketCap(10, 0, 10), 0);
   assert.equal(calculatePaybackDays(1000, 300, 100), 5);
   assert.equal(calculatePaybackDays(1000, 100, 100), null);
+  assert.equal(calculatePaybackDays(Number.MAX_VALUE, Number.MIN_VALUE), null);
 });
