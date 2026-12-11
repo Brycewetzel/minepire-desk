@@ -75,14 +75,14 @@
             <small>Public EVE data feed</small>
           </article>
           <article class="metric-card">
-            <span>Ship losses</span>
-            <strong id="ship-losses">--</strong>
-            <small>System sample</small>
+            <span>Ship kills</span>
+            <strong id="ship-kills">--</strong>
+            <small>Recent system activity</small>
           </article>
           <article class="metric-card">
-            <span>Pod losses</span>
-            <strong id="pod-losses">--</strong>
-            <small>System sample</small>
+            <span>Pod kills</span>
+            <strong id="pod-kills">--</strong>
+            <small>Recent system activity</small>
           </article>
         </div>
         <p id="ratting-status" class="feed-status" role="status" aria-live="polite">
@@ -115,6 +115,7 @@
             <label>NPC kills <input name="kills" type="number" min="0" required /></label>
             <button type="submit">Save session</button>
           </form>
+          <p id="session-status" class="feed-status" role="status" aria-live="polite"></p>
         </div>
         <div class="panel">
           <h2>Saved sessions</h2>

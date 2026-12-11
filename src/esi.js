@@ -1,29 +1,54 @@
 const ESI_BASE = "https://esi.evetech.net/latest";
 const MAX_MARKET_PAGES = 20;
+const DEFAULT_CACHE_TTL_MS = 30000;
 const MARKET_REGIONS = new Set([10000002, 10000043, 10000032, 10000030, 10000042]);
 const responseCache = new Map();
 const { summarizeMarketOrders } = require("./calculations");
 
 async function fetchEsiJson(path, options = {}) {
-  const response = await fetch(`${ESI_BASE}${path}`, {
-    ...options,
-    headers: {
-      Accept: "application/json",
-      "User-Agent": "Minepire Desk (github.com/Brycewetzel/minepire-desk; contact via GitHub issues)",
-      ...options.headers,
-    },
-    signal: AbortSignal.timeout(15000),
-  });
+  let response;
+  try {
+    response = await fetch(`${ESI_BASE}${path}`, {
+      ...options,
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Minepire Desk (github.com/Brycewetzel/minepire-desk; contact via GitHub issues)",
+        ...options.headers,
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (error) {
+    if (error.name === "TimeoutError") {
+      throw new Error("The EVE ESI request timed out. Please try again.");
+    }
+    if (error.name === "TypeError") {
+      throw new Error("Could not connect to EVE ESI. Check your internet connection and try again.");
+    }
+    throw error;
+  }
 
+  if (response.status === 420 || response.status === 429) {
+    const retryAfter = Number(response.headers.get("retry-after"));
+    const retryMessage = Number.isFinite(retryAfter) && retryAfter > 0
+      ? ` Try again in about ${Math.ceil(retryAfter)} seconds.`
+      : " Please wait a little before trying again.";
+    throw new Error(`EVE ESI is rate-limiting requests.${retryMessage}`);
+  }
   if (!response.ok) {
     throw new Error(`EVE ESI returned HTTP ${response.status}. Please try again later.`);
   }
 
   try {
+    const expires = Date.parse(response.headers.get("expires") ?? "");
+    const responseDate = Date.parse(response.headers.get("date") ?? "");
+    const cacheLifetime = Number.isFinite(expires)
+      ? Math.max(0, expires - (Number.isFinite(responseDate) ? responseDate : Date.now()))
+      : DEFAULT_CACHE_TTL_MS;
     return {
       data: await response.json(),
       date: response.headers.get("date"),
       headers: response.headers,
+      expiresAt: Date.now() + cacheLifetime,
     };
   } catch {
     throw new Error("EVE ESI returned an unreadable response. Please try again later.");
@@ -32,19 +57,32 @@ async function fetchEsiJson(path, options = {}) {
 
 function cached(key, load) {
   const existing = responseCache.get(key);
-  if (existing && existing.expiresAt > Date.now()) {
+  if (existing && (existing.pending || existing.expiresAt > Date.now())) {
     return existing.promise;
   }
 
-  const promise = load().catch((error) => {
-    responseCache.delete(key);
-    throw error;
-  });
-  responseCache.set(key, { promise, expiresAt: Date.now() + 30000 });
+  const entry = { promise: null, expiresAt: Number.POSITIVE_INFINITY, pending: true };
+  entry.promise = Promise.resolve()
+    .then(load)
+    .then(({ value, expiresAt }) => {
+      entry.pending = false;
+      entry.expiresAt = Number.isFinite(expiresAt)
+        ? expiresAt
+        : Date.now() + DEFAULT_CACHE_TTL_MS;
+      return value;
+    })
+    .catch((error) => {
+      if (responseCache.get(key) === entry) {
+        responseCache.delete(key);
+      }
+      throw error;
+    });
+  responseCache.set(key, entry);
   while (responseCache.size > 50) {
-    responseCache.delete(responseCache.keys().next().value);
+    const oldestResolved = [...responseCache].find(([, candidate]) => !candidate.pending);
+    responseCache.delete(oldestResolved?.[0] ?? responseCache.keys().next().value);
   }
-  return promise;
+  return entry.promise;
 }
 
 async function resolveName(name, category) {
@@ -58,7 +96,7 @@ async function resolveName(name, category) {
   if (!match) {
     throw new Error(`No exact EVE ${category === "systems" ? "solar system" : "item"} match for "${name}".`);
   }
-  return match;
+  return { entry: match, expiresAt: response.expiresAt };
 }
 
 function validateRegionId(regionId) {
@@ -71,7 +109,7 @@ async function fetchMarketPage(regionId, typeId, page) {
   const path = `/markets/${regionId}/orders/?datasource=tranquility&order_type=all&type_id=${typeId}&page=${page}`;
   const response = await fetchEsiJson(path);
   const pages = Number(response.headers.get("x-pages")) || 1;
-  return { orders: response.data, pages };
+  return { orders: response.data, pages, expiresAt: response.expiresAt };
 }
 
 async function getMarketOrders(name, regionId) {
@@ -82,8 +120,10 @@ async function getMarketOrders(name, regionId) {
 
   const normalizedName = name.trim();
   return cached(`market:${regionId}:${normalizedName.toLowerCase()}`, async () => {
-    const type = await resolveName(normalizedName, "inventory_types");
+    const resolved = await resolveName(normalizedName, "inventory_types");
+    const type = resolved.entry;
     const firstPage = await fetchMarketPage(regionId, type.id, 1);
+    let expiresAt = Math.min(resolved.expiresAt, firstPage.expiresAt);
     const pagesToFetch = Math.min(firstPage.pages, MAX_MARKET_PAGES);
     const orders = [...firstPage.orders];
 
@@ -93,25 +133,31 @@ async function getMarketOrders(name, regionId) {
         (_, offset) => fetchMarketPage(regionId, type.id, page + offset),
       );
       const results = await Promise.all(batch);
-      results.forEach((result) => orders.push(...result.orders));
+      results.forEach((result) => {
+        orders.push(...result.orders);
+        expiresAt = Math.min(expiresAt, result.expiresAt);
+      });
     }
 
     const summary = summarizeMarketOrders(orders);
     const fetchedAt = new Date().toISOString();
 
     return {
-      typeId: type.id,
-      itemName: type.name,
-      regionId,
-      lowestSell: summary.lowestSell,
-      highestBuy: summary.highestBuy,
-      sellOrderCount: summary.sellOrderCount,
-      buyOrderCount: summary.buyOrderCount,
-      partial: firstPage.pages > pagesToFetch,
-      pagesFetched: pagesToFetch,
-      pagesAvailable: firstPage.pages,
-      fetchedAt,
-      orders: summary.bestOrders,
+      value: {
+        typeId: type.id,
+        itemName: type.name,
+        regionId,
+        lowestSell: summary.lowestSell,
+        highestBuy: summary.highestBuy,
+        sellOrderCount: summary.sellOrderCount,
+        buyOrderCount: summary.buyOrderCount,
+        partial: firstPage.pages > pagesToFetch,
+        pagesFetched: pagesToFetch,
+        pagesAvailable: firstPage.pages,
+        fetchedAt,
+        orders: summary.bestOrders,
+      },
+      expiresAt,
     };
   });
 }
@@ -122,19 +168,23 @@ async function getSystemRatting(name) {
   }
   const normalizedName = name.trim();
   return cached(`system:${normalizedName.toLowerCase()}`, async () => {
-    const system = await resolveName(normalizedName, "systems");
+    const resolved = await resolveName(normalizedName, "systems");
+    const system = resolved.entry;
     const killData = await fetchEsiJson("/universe/system_kills/?datasource=tranquility");
     const stats = killData.data.find((entry) => entry.system_id === system.id);
     if (!stats) {
       throw new Error(`No recent public activity data is available for ${system.name}.`);
     }
     return {
-      systemId: system.id,
-      systemName: system.name,
-      npcKills: stats.npc_kills,
-      shipKills: stats.ship_kills,
-      podKills: stats.pod_kills,
-      fetchedAt: killData.date ?? new Date().toISOString(),
+      value: {
+        systemId: system.id,
+        systemName: system.name,
+        npcKills: stats.npc_kills,
+        shipKills: stats.ship_kills,
+        podKills: stats.pod_kills,
+        fetchedAt: killData.date ?? new Date().toISOString(),
+      },
+      expiresAt: Math.min(resolved.expiresAt, killData.expiresAt),
     };
   });
 }
@@ -153,14 +203,17 @@ async function getRattingBoard() {
     const namesById = new Map(namesResponse.data.map((entry) => [entry.id, entry.name]));
 
     return {
-      fetchedAt: killData.date ?? new Date().toISOString(),
-      systems: topSystems.map((entry) => ({
-        systemId: entry.system_id,
-        systemName: namesById.get(entry.system_id) ?? `System ${entry.system_id}`,
-        npcKills: entry.npc_kills,
-        shipKills: entry.ship_kills,
-        podKills: entry.pod_kills,
-      })),
+      value: {
+        fetchedAt: killData.date ?? new Date().toISOString(),
+        systems: topSystems.map((entry) => ({
+          systemId: entry.system_id,
+          systemName: namesById.get(entry.system_id) ?? `System ${entry.system_id}`,
+          npcKills: entry.npc_kills,
+          shipKills: entry.ship_kills,
+          podKills: entry.pod_kills,
+        })),
+      },
+      expiresAt: Math.min(killData.expiresAt, namesResponse.expiresAt),
     };
   });
 }

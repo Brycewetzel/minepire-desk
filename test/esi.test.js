@@ -47,3 +47,66 @@ test("rejects unsupported market regions before making network requests", async 
     /supported EVE trade regions/,
   );
 });
+
+test("expires cached market results when ESI's Expires header is in the past", async (t) => {
+  const originalFetch = global.fetch;
+  let nameLookups = 0;
+  global.fetch = async (url) => {
+    if (url.includes("/universe/ids/")) {
+      nameLookups += 1;
+      return jsonResponse({
+        inventory_types: [{ id: 880002, name: "Minepire Expiring Cache Widget" }],
+      }, { Expires: "Thu, 01 Jan 1970 00:00:00 GMT" });
+    }
+    return jsonResponse([], {
+      "X-Pages": "1",
+      Expires: "Thu, 01 Jan 1970 00:00:00 GMT",
+    });
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  await getMarketOrders("Minepire Expiring Cache Widget", 10000002);
+  await getMarketOrders("Minepire Expiring Cache Widget", 10000002);
+
+  assert.equal(nameLookups, 2);
+});
+
+test("coalesces concurrent market lookups for the same item and region", async (t) => {
+  const originalFetch = global.fetch;
+  let nameLookups = 0;
+  let marketLookups = 0;
+  global.fetch = async (url) => {
+    if (url.includes("/universe/ids/")) {
+      nameLookups += 1;
+      return jsonResponse({
+        inventory_types: [{ id: 880003, name: "Minepire Coalesced Widget" }],
+      });
+    }
+    marketLookups += 1;
+    return jsonResponse([]);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const results = await Promise.all([
+    getMarketOrders("Minepire Coalesced Widget", 10000002),
+    getMarketOrders("Minepire Coalesced Widget", 10000002),
+  ]);
+
+  assert.equal(nameLookups, 1);
+  assert.equal(marketLookups, 1);
+  assert.deepEqual(results[0], results[1]);
+});
+
+test("explains ESI rate limits and provides the retry delay", async (t) => {
+  const originalFetch = global.fetch;
+  global.fetch = async () => new Response("Rate limited", {
+    status: 429,
+    headers: { "Retry-After": "2" },
+  });
+  t.after(() => { global.fetch = originalFetch; });
+
+  await assert.rejects(
+    getMarketOrders("Minepire Rate Limited Widget", 10000002),
+    /rate-limiting requests\. Try again in about 2 seconds/,
+  );
+});

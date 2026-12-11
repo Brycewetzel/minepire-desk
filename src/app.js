@@ -14,6 +14,9 @@ const regionNames = {
   10000030: "Heimatar (Rens)",
   10000042: "Metropolis (Hek)",
 };
+const MAX_SAVED_SESSIONS = 500;
+let rattingRequestId = 0;
+let marketRequestId = 0;
 
 function readLocal(key, fallback) {
   try {
@@ -49,22 +52,55 @@ document.querySelector("#session-form").addEventListener("submit", (event) => {
     kills: Number(data.get("kills")),
     iskPerHour: minutes > 0 ? Math.round((bounty / minutes) * 60) : 0,
   };
-  if (!session.system) return;
+  const status = document.querySelector("#session-status");
+  if (
+    !session.system
+    || !Number.isFinite(session.bounty)
+    || session.bounty < 0
+    || !Number.isInteger(session.minutes)
+    || session.minutes <= 0
+    || !Number.isInteger(session.kills)
+    || session.kills < 0
+  ) {
+    status.textContent = "Enter a system, non-negative bounty and kills, and a positive whole number of minutes.";
+    return;
+  }
 
   try {
-    const sessions = readLocal("ratting-sessions", []);
+    const sessions = readSessions();
     sessions.unshift(session);
+    if (sessions.length > MAX_SAVED_SESSIONS) {
+      sessions.length = MAX_SAVED_SESSIONS;
+    }
     writeLocal("ratting-sessions", sessions);
     event.currentTarget.reset();
+    status.textContent = sessions.length === MAX_SAVED_SESSIONS
+      ? `Session saved. The local log keeps the most recent ${MAX_SAVED_SESSIONS} entries.`
+      : "Session saved on this device.";
     renderSessions();
   } catch {
-    document.querySelector("#session-list").textContent =
-      "Could not save this session to local storage.";
+    status.textContent = "Could not save this session to local storage.";
   }
 });
 
+function readSessions() {
+  const stored = readLocal("ratting-sessions", []);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((session) =>
+    session
+    && typeof session.system === "string"
+    && session.system.trim().length > 0
+    && Number.isFinite(session.bounty)
+    && session.bounty >= 0
+    && Number.isInteger(session.minutes)
+    && session.minutes > 0
+    && Number.isInteger(session.kills)
+    && session.kills >= 0,
+  ).slice(0, MAX_SAVED_SESSIONS);
+}
+
 function renderSessions() {
-  const sessions = readLocal("ratting-sessions", []);
+  const sessions = readSessions();
   const list = document.querySelector("#session-list");
   if (!sessions.length) {
     list.innerHTML = '<p class="muted">No sessions saved.</p>';
@@ -102,12 +138,14 @@ document.querySelector("#system-form").addEventListener("submit", async (event) 
 document.querySelector("#refresh-ratting").addEventListener("click", loadRattingBoard);
 
 async function loadRattingBoard() {
+  const requestId = ++rattingRequestId;
   const status = document.querySelector("#ratting-status");
   const button = document.querySelector("#refresh-ratting");
   button.disabled = true;
   status.textContent = "Loading recent public EVE activity…";
   try {
     const result = await window.minepireDesk.getRattingBoard();
+    if (requestId !== rattingRequestId) return;
     document.querySelector("#ratting-updated").textContent =
       `Feed updated ${formatTimestamp(result.fetchedAt)}`;
     document.querySelector("#ratting-board").innerHTML = result.systems.map((system) => `
@@ -121,9 +159,9 @@ async function loadRattingBoard() {
     `).join("");
     status.textContent = "Recent public system-activity statistics from EVE ESI.";
   } catch (error) {
-    status.textContent = error.message;
+    if (requestId === rattingRequestId) status.textContent = error.message;
   } finally {
-    button.disabled = false;
+    if (requestId === rattingRequestId) button.disabled = false;
   }
 }
 
@@ -133,17 +171,19 @@ document.querySelector("#ratting-board").addEventListener("click", async (event)
 });
 
 async function loadSystemRatting(name) {
+  const requestId = ++rattingRequestId;
   const status = document.querySelector("#ratting-status");
   status.textContent = `Loading activity for ${name}…`;
   try {
     const result = await window.minepireDesk.getSystemRatting(name);
+    if (requestId !== rattingRequestId) return;
     document.querySelector("#npc-kills").textContent = formatIsk(result.npcKills);
-    document.querySelector("#ship-losses").textContent = formatIsk(result.shipKills);
-    document.querySelector("#pod-losses").textContent = formatIsk(result.podKills);
+    document.querySelector("#ship-kills").textContent = formatIsk(result.shipKills);
+    document.querySelector("#pod-kills").textContent = formatIsk(result.podKills);
     status.textContent =
       `${result.systemName}: recent public activity, updated ${formatTimestamp(result.fetchedAt)}.`;
   } catch (error) {
-    status.textContent = error.message;
+    if (requestId === rattingRequestId) status.textContent = error.message;
   }
 }
 
@@ -154,6 +194,7 @@ document.querySelector("#market-form").addEventListener("submit", async (event) 
 });
 
 async function loadMarketItem(name, regionId, saveToWatchlist = false) {
+  const requestId = ++marketRequestId;
   const status = document.querySelector("#market-status");
   const resultElement = document.querySelector("#market-result");
   const submitButton = document.querySelector("#market-form button[type=submit]");
@@ -163,6 +204,7 @@ async function loadMarketItem(name, regionId, saveToWatchlist = false) {
 
   try {
     const result = await window.minepireDesk.getMarketOrders(name, regionId);
+    if (requestId !== marketRequestId) return;
     renderMarketResult(result);
     status.textContent = result.partial
       ? `Showing the first ${result.pagesFetched} of ${result.pagesAvailable} order pages; best prices may be outside the sampled pages.`
@@ -171,9 +213,9 @@ async function loadMarketItem(name, regionId, saveToWatchlist = false) {
       saveWatchlistItem(result);
     }
   } catch (error) {
-    status.textContent = error.message;
+    if (requestId === marketRequestId) status.textContent = error.message;
   } finally {
-    submitButton.disabled = false;
+    if (requestId === marketRequestId) submitButton.disabled = false;
   }
 }
 
