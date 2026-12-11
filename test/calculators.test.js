@@ -2,7 +2,9 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
   calculateMarketOrderEstimate,
+  calculateLightYearDistance,
   calculatePayout,
+  parsePilotNames,
   parseInventoryText,
   summarizeMarketHistory,
   summarizeMarketOrders,
@@ -14,6 +16,20 @@ test("calculates an exact buyback payout", () => {
 
 test("applies payout percentage", () => {
   assert.equal(calculatePayout(100, 1000, 90), 90000);
+});
+
+test("calculates jump distance in light-years from ESI coordinates", () => {
+  const lightYear = 9.4607304725808e15;
+  assert.equal(calculateLightYearDistance([0, 0, 0], [lightYear, 0, 0]), 1);
+  assert.equal(calculateLightYearDistance([0, 0], [1, 0, 0]), null);
+});
+
+test("parses local pilot names, removes bullets, and deduplicates case-insensitively", () => {
+  assert.deepEqual(
+    parsePilotNames("• Pilot One\nPilot Two\npilot one\n- Pilot Three"),
+    ["Pilot One", "Pilot Two", "Pilot Three"],
+  );
+  assert.throws(() => parsePilotNames("x"), /line 1 is invalid/);
 });
 
 test("parses EVE inventory lines and combines duplicate item names", () => {

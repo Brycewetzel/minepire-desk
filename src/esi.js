@@ -2,11 +2,13 @@ const ESI_BASE = "https://esi.evetech.net/latest";
 const MAX_MARKET_PAGES = 20;
 const MAX_APPRAISAL_PAGES = 5;
 const MAX_APPRAISAL_ITEMS = 20;
+const MAX_ROUTE_SYSTEMS = 60;
 const DEFAULT_CACHE_TTL_MS = 30000;
 const MARKET_REGIONS = new Set([10000002, 10000043, 10000032, 10000030, 10000042]);
 const responseCache = new Map();
 const {
   calculateMarketOrderEstimate,
+  calculateLightYearDistance,
   summarizeMarketHistory,
   summarizeMarketOrders,
 } = require("./calculations");
@@ -370,10 +372,126 @@ async function getRattingBoard() {
   });
 }
 
+async function getNavigationRoute(originName, destinationName) {
+  for (const [label, name] of [["origin", originName], ["destination", destinationName]]) {
+    if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
+      throw new Error(`Enter a ${label} solar system name between 2 and 100 characters.`);
+    }
+  }
+
+  const origin = originName.trim();
+  const destination = destinationName.trim();
+  const cacheKey = `route:${origin.toLowerCase()}:${destination.toLowerCase()}`;
+  return cached(cacheKey, async () => {
+    const [resolvedOrigin, resolvedDestination] = await Promise.all([
+      resolveName(origin, "systems"),
+      resolveName(destination, "systems"),
+    ]);
+    const routeResponse = await fetchEsiJson(
+      `/route/${resolvedOrigin.entry.id}/${resolvedDestination.entry.id}/?datasource=tranquility&flag=shortest`,
+    );
+    if (
+      !Array.isArray(routeResponse.data)
+      || routeResponse.data.length === 0
+      || routeResponse.data.length > MAX_ROUTE_SYSTEMS
+      || !routeResponse.data.every((systemId) => Number.isSafeInteger(systemId) && systemId > 0)
+    ) {
+      throw new Error(
+        `EVE ESI returned an invalid route or one longer than ${MAX_ROUTE_SYSTEMS} systems.`,
+      );
+    }
+
+    const systemBatches = [];
+    for (let start = 0; start < routeResponse.data.length; start += 4) {
+      systemBatches.push(routeResponse.data.slice(start, start + 4));
+    }
+    const systemGroupsPromise = (async () => {
+      const groups = [];
+      for (const batch of systemBatches) {
+        groups.push(await Promise.all(batch.map(async (systemId) => {
+          const response = await fetchEsiJson(
+            `/universe/systems/${systemId}/?datasource=tranquility`,
+          );
+          const system = response.data;
+          const position = system?.position;
+          if (
+            !system
+            || typeof system.name !== "string"
+            || !position
+            || ![position.x, position.y, position.z].every(Number.isFinite)
+          ) {
+            throw new Error("EVE ESI returned invalid solar-system map data. Please try again later.");
+          }
+          return {
+            systemId,
+            name: system.name,
+            position: [position.x, position.y, position.z],
+            securityStatus: Number.isFinite(system.security_status)
+              ? system.security_status
+              : null,
+            expiresAt: response.expiresAt,
+          };
+        })));
+      }
+      return groups;
+    })();
+    const [systemGroups, killResponse] = await Promise.all([
+      systemGroupsPromise,
+      fetchEsiJson("/universe/system_kills/?datasource=tranquility"),
+    ]);
+    const systems = systemGroups.flat();
+    const systemsById = new Map(systems.map((system) => [system.systemId, system]));
+    if (!Array.isArray(killResponse.data)) {
+      throw new Error("EVE ESI returned invalid system-activity data. Please try again later.");
+    }
+    const killsById = new Map(
+      killResponse.data.map((entry) => [entry.system_id, entry]),
+    );
+    const routeSystems = routeResponse.data.map((systemId, index) => {
+      const system = systemsById.get(systemId);
+      const kills = killsById.get(systemId);
+      const next = systemsById.get(routeResponse.data[index + 1]);
+      return {
+        systemId,
+        name: system.name,
+        position: system.position,
+        securityStatus: system.securityStatus,
+        npcKills: kills?.npc_kills ?? null,
+        shipKills: kills?.ship_kills ?? null,
+        podKills: kills?.pod_kills ?? null,
+        distanceToNextLy: next
+          ? calculateLightYearDistance(system.position, next.position)
+          : null,
+      };
+    });
+
+    return {
+      value: {
+        origin: resolvedOrigin.entry.name,
+        destination: resolvedDestination.entry.name,
+        directDistanceLy: calculateLightYearDistance(
+          routeSystems[0].position,
+          routeSystems.at(-1).position,
+        ),
+        systems: routeSystems,
+        fetchedAt: killResponse.date ?? new Date().toISOString(),
+      },
+      expiresAt: Math.min(
+        resolvedOrigin.expiresAt,
+        resolvedDestination.expiresAt,
+        routeResponse.expiresAt,
+        killResponse.expiresAt,
+        ...systems.map((system) => system.expiresAt),
+      ),
+    };
+  });
+}
+
 module.exports = {
   getMarketAppraisal,
   getMarketHistory,
   getMarketOrders,
+  getNavigationRoute,
   getRattingBoard,
   getSystemRatting,
 };

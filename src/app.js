@@ -1,5 +1,6 @@
 const views = {
   ratting: "Ratting Activity",
+  navigation: "Star Map & Intel",
   sessions: "My Ratting Sessions",
   buyback: "Buyback Calculator",
   watchlist: "Market Browser",
@@ -20,6 +21,7 @@ let rattingRequestId = 0;
 let marketRequestId = 0;
 let marketHistoryRequestId = 0;
 let appraisalRequestId = 0;
+let navigationRequestId = 0;
 
 function readLocal(key, fallback) {
   try {
@@ -139,6 +141,270 @@ document.querySelector("#system-form").addEventListener("submit", async (event) 
 });
 
 document.querySelector("#refresh-ratting").addEventListener("click", loadRattingBoard);
+
+document.querySelector("#navigation-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const settings = {
+    jumpRange: Number(data.get("jumpRange")),
+    shipThreshold: Number(data.get("shipThreshold")),
+    podThreshold: Number(data.get("podThreshold")),
+  };
+  if (
+    !Number.isFinite(settings.jumpRange)
+    || settings.jumpRange < 0.1
+    || settings.jumpRange > 100
+    || !Number.isSafeInteger(settings.shipThreshold)
+    || settings.shipThreshold < 0
+    || settings.shipThreshold > 10000
+    || !Number.isSafeInteger(settings.podThreshold)
+    || settings.podThreshold < 0
+    || settings.podThreshold > 10000
+  ) {
+    document.querySelector("#navigation-status").textContent =
+      "Use a jump range from 0.1 to 100 light-years and whole-number kill thresholds from 0 to 10,000.";
+    return;
+  }
+
+  const requestId = ++navigationRequestId;
+  const status = document.querySelector("#navigation-status");
+  const submit = document.querySelector("#navigation-form button[type=submit]");
+  submit.disabled = true;
+  status.textContent = "Resolving systems and requesting the public shortest route…";
+  let settingsStorageWarning = "";
+  try {
+    writeLocal("navigation-alert-settings", settings);
+  } catch {
+    settingsStorageWarning = " Alert settings could not be saved on this device.";
+  }
+  try {
+    const route = await window.minepireDesk.getNavigationRoute(
+      String(data.get("origin")),
+      String(data.get("destination")),
+    );
+    if (requestId !== navigationRequestId) return;
+    renderNavigationRoute(route, settings);
+    const alertCount = route.systems.filter((system) =>
+      hasRouteAlert(system, settings),
+    ).length;
+    status.textContent = (alertCount
+      ? `${alertCount} route system(s) meet your public-activity alert thresholds. ESI activity is periodic, not live.`
+      : `Route checked against public ESI activity at ${formatTimestamp(route.fetchedAt)}. No systems meet your alert thresholds.`)
+      + settingsStorageWarning;
+  } catch (error) {
+    if (requestId === navigationRequestId) {
+      status.textContent = error.message + settingsStorageWarning;
+      document.querySelector("#route-summary").replaceChildren();
+      document.querySelector("#route-map").replaceChildren();
+      document.querySelector("#route-systems").replaceChildren();
+    }
+  } finally {
+    if (requestId === navigationRequestId) submit.disabled = false;
+  }
+});
+
+function hasRouteAlert(system, settings) {
+  return (
+    (settings.shipThreshold > 0 && system.shipKills !== null && system.shipKills >= settings.shipThreshold)
+    || (settings.podThreshold > 0 && system.podKills !== null && system.podKills >= settings.podThreshold)
+  );
+}
+
+function renderNavigationRoute(route, settings) {
+  const summary = document.querySelector("#route-summary");
+  const map = document.querySelector("#route-map");
+  const table = document.querySelector("#route-systems");
+  const directDistance = route.directDistanceLy;
+  const rangeMessage = directDistance === null
+    ? "Direct range unavailable"
+    : directDistance <= settings.jumpRange
+      ? `Within ${settings.jumpRange.toFixed(1)} ly direct range; ship, fuel, bridge, and cyno constraints are not modeled.`
+      : `Outside ${settings.jumpRange.toFixed(1)} ly direct range.`;
+  const warningCount = route.systems.filter((system) =>
+    hasRouteAlert(system, settings),
+  ).length;
+  summary.innerHTML = `
+    <div class="route-summary">
+      <div><span>Shortest gate route</span><strong>${escapeHtml(route.origin)} → ${escapeHtml(route.destination)}</strong></div>
+      <div><span>Systems / gates</span><strong>${route.systems.length} systems / ${Math.max(0, route.systems.length - 1)} gates</strong></div>
+      <div><span>Direct distance</span><strong>${directDistance === null ? "—" : `${directDistance.toFixed(2)} ly`}</strong><small>${escapeHtml(rangeMessage)}</small></div>
+    </div>
+    <p class="muted route-source">Map geometry and gate route: public EVE ESI · Activity: ESI aggregate ship/pod kills · Updated ${formatTimestamp(route.fetchedAt)} · ${warningCount} system alert(s)</p>
+  `;
+
+  const points = projectRoute(route.systems);
+  const line = points.map((point) => `${point.x},${point.y}`).join(" ");
+  const nodes = points.map((point, index) => {
+    const system = route.systems[index];
+    const alert = hasRouteAlert(system, settings);
+    const labelY = point.y < 100 ? point.y + 32 : point.y - 20;
+    return `
+      <g class="route-point${alert ? " route-point-alert" : ""}">
+        <title>${escapeHtml(system.name)} · security ${system.securityStatus === null ? "unknown" : system.securityStatus.toFixed(1)} · ${system.shipKills ?? "no"} ship kills · ${system.podKills ?? "no"} pod kills</title>
+        <circle cx="${point.x}" cy="${point.y}" r="${alert ? 9 : 7}"></circle>
+        <text x="${point.x}" y="${labelY}" text-anchor="middle">${escapeHtml(system.name)}</text>
+      </g>
+    `;
+  }).join("");
+  map.innerHTML = `
+    <div class="route-map-scroll">
+      <svg class="route-map-svg" viewBox="0 0 900 280" role="img"
+        aria-label="Two-dimensional projection of the shortest gate route from ${escapeHtml(route.origin)} to ${escapeHtml(route.destination)}">
+        <title>${escapeHtml(route.origin)} to ${escapeHtml(route.destination)} route</title>
+        <desc>Systems positioned from public EVE ESI coordinates. Amber nodes meet configured public-activity alert thresholds.</desc>
+        <polyline class="route-line" points="${line}"></polyline>
+        ${nodes}
+      </svg>
+    </div>
+  `;
+  table.innerHTML = `
+    <table>
+      <thead><tr><th>System</th><th>Security</th><th>Ship kills</th><th>Pod kills</th><th>Next-hop straight-line distance</th><th>Alert</th></tr></thead>
+      <tbody>${route.systems.map((system) => {
+        const alert = hasRouteAlert(system, settings);
+        const nextDistance = system.distanceToNextLy === null
+          ? "—"
+          : `${system.distanceToNextLy.toFixed(3)} ly`;
+        return `
+          <tr class="${alert ? "route-alert-row" : ""}">
+            <td>${escapeHtml(system.name)}</td>
+            <td>${system.securityStatus === null ? "—" : system.securityStatus.toFixed(1)}</td>
+            <td>${system.shipKills === null ? "—" : formatIsk(system.shipKills)}</td>
+            <td>${system.podKills === null ? "—" : formatIsk(system.podKills)}</td>
+            <td>${nextDistance}</td>
+            <td>${alert ? "Threshold met" : "—"}</td>
+          </tr>
+        `;
+      }).join("")}</tbody>
+    </table>
+    <p class="muted route-disclaimer">Next-hop distance is a straight-line coordinate estimate, not the in-game gate distance. Public kill totals can be delayed; check the game and your configured intel sources before making a safety decision.</p>
+  `;
+}
+
+function projectRoute(systems) {
+  const width = 900;
+  const height = 280;
+  const margin = 90;
+  const coordinates = systems.map((system) => ({
+    x: system.position[0],
+    y: system.position[2],
+  }));
+  const xValues = coordinates.map(({ x }) => x);
+  const yValues = coordinates.map(({ y }) => y);
+  const minX = Math.min(...xValues);
+  const maxX = Math.max(...xValues);
+  const minY = Math.min(...yValues);
+  const maxY = Math.max(...yValues);
+  return coordinates.map((coordinate, index) => ({
+    x: systems.length === 1
+      ? width / 2
+      : maxX === minX
+      ? margin + (index / Math.max(1, systems.length - 1)) * (width - 2 * margin)
+      : margin + ((coordinate.x - minX) / (maxX - minX)) * (width - 2 * margin),
+    y: systems.length === 1
+      ? height / 2
+      : maxY === minY
+      ? height / 2 + Math.sin(index * 1.5) * 55
+      : height - margin - ((coordinate.y - minY) / (maxY - minY)) * (height - 2 * margin),
+  }));
+}
+
+document.querySelector("#save-pilot-labels").addEventListener("click", () => {
+  const status = document.querySelector("#scan-status");
+  try {
+    const trusted = MinepireCalculations.parsePilotNames(
+      document.querySelector("#trusted-pilots").value,
+    );
+    const watched = MinepireCalculations.parsePilotNames(
+      document.querySelector("#watched-pilots").value,
+    );
+    const trustedNames = new Set(trusted.map((name) => name.toLocaleLowerCase()));
+    const overlap = watched.find((name) => trustedNames.has(name.toLocaleLowerCase()));
+    if (overlap) {
+      throw new Error(`${overlap} cannot be both trusted and watch-listed.`);
+    }
+    writeLocal("local-pilot-labels", { trusted, watched });
+    status.textContent = `Saved ${trusted.length} trusted and ${watched.length} watch-listed pilot name(s) on this device.`;
+  } catch (error) {
+    status.textContent = error.message || "Could not save pilot labels on this device.";
+  }
+});
+
+document.querySelector("#analyze-local-scan").addEventListener("click", () => {
+  const status = document.querySelector("#scan-status");
+  const results = document.querySelector("#local-scan-results");
+  try {
+    const pilots = MinepireCalculations.parsePilotNames(
+      document.querySelector("#local-scan-input").value,
+    );
+    if (!pilots.length) {
+      throw new Error("Paste at least one pilot name from Local.");
+    }
+    const trusted = MinepireCalculations.parsePilotNames(
+      document.querySelector("#trusted-pilots").value,
+    );
+    const watched = MinepireCalculations.parsePilotNames(
+      document.querySelector("#watched-pilots").value,
+    );
+    const trustedNames = new Set(trusted.map((name) => name.toLocaleLowerCase()));
+    const watchedNames = new Set(watched.map((name) => name.toLocaleLowerCase()));
+    if ([...watchedNames].some((name) => trustedNames.has(name))) {
+      throw new Error("A pilot cannot be both trusted and watch-listed.");
+    }
+    const matches = pilots.map((name) => ({
+      name,
+      classification: watchedNames.has(name.toLocaleLowerCase())
+        ? "watch"
+        : trustedNames.has(name.toLocaleLowerCase())
+          ? "trusted"
+          : "unknown",
+    }));
+    results.innerHTML = `
+      <div class="scan-counts">
+        <span>${matches.filter((pilot) => pilot.classification === "watch").length} watch-listed</span>
+        <span>${matches.filter((pilot) => pilot.classification === "trusted").length} trusted</span>
+        <span>${matches.filter((pilot) => pilot.classification === "unknown").length} unknown</span>
+      </div>
+      <div class="scan-results">${matches.map((pilot) => `
+        <div class="scan-pilot scan-${pilot.classification}">
+          <span>${escapeHtml(pilot.name)}</span><strong>${pilot.classification === "watch" ? "Watch-listed" : pilot.classification === "trusted" ? "Trusted" : "Unknown"}</strong>
+        </div>
+      `).join("")}</div>
+    `;
+    status.textContent = "Compared locally. Unknown names are not automatically hostile; this scan was not sent to ESI.";
+  } catch (error) {
+    results.replaceChildren();
+    status.textContent = error.message;
+  }
+});
+
+function restoreNavigationSettings() {
+  const settings = readLocal("navigation-alert-settings", null);
+  if (!settings || typeof settings !== "object") return;
+  for (const [key, min, max] of [
+    ["jumpRange", 0.1, 100],
+    ["shipThreshold", 0, 10000],
+    ["podThreshold", 0, 10000],
+  ]) {
+    if (
+      Number.isFinite(settings[key])
+      && settings[key] >= min
+      && settings[key] <= max
+      && (key === "jumpRange" || Number.isSafeInteger(settings[key]))
+    ) {
+      document.querySelector(`[name="${key}"]`).value = settings[key];
+    }
+  }
+}
+
+function restorePilotLabels() {
+  const labels = readLocal("local-pilot-labels", {});
+  if (!labels || typeof labels !== "object") return;
+  document.querySelector("#trusted-pilots").value =
+    Array.isArray(labels.trusted) ? labels.trusted.filter((name) => typeof name === "string").join("\n") : "";
+  document.querySelector("#watched-pilots").value =
+    Array.isArray(labels.watched) ? labels.watched.filter((name) => typeof name === "string").join("\n") : "";
+}
 
 async function loadRattingBoard() {
   const requestId = ++rattingRequestId;
@@ -665,4 +931,6 @@ function escapeHtml(value) {
 renderSessions();
 renderWatchlist();
 renderShoppingList();
+restoreNavigationSettings();
+restorePilotLabels();
 loadRattingBoard();

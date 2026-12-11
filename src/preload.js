@@ -7,6 +7,8 @@ contextBridge.exposeInMainWorld("minepireDesk", {
   getMarketOrders: (name, regionId) => ipcRenderer.invoke("esi:market", name, regionId),
   getMarketHistory: (typeId, regionId) =>
     ipcRenderer.invoke("esi:market-history", typeId, regionId),
+  getNavigationRoute: (origin, destination) =>
+    ipcRenderer.invoke("esi:navigation-route", origin, destination),
   getRattingBoard: () => ipcRenderer.invoke("esi:ratting-board"),
   getSystemRatting: (name) => ipcRenderer.invoke("esi:system-ratting", name),
   copyMultibuy: (text) => ipcRenderer.invoke("clipboard:multibuy", text),

@@ -1,6 +1,11 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { getMarketAppraisal, getMarketHistory, getMarketOrders } = require("../src/esi");
+const {
+  getMarketAppraisal,
+  getMarketHistory,
+  getMarketOrders,
+  getNavigationRoute,
+} = require("../src/esi");
 
 function jsonResponse(data, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -207,4 +212,96 @@ test("reports items missing from EVE's inventory catalog without inventing a pri
   assert.equal(appraisal.results[0].unfilledQuantity, 12);
   assert.equal(appraisal.results[0].error, "No exact EVE item match.");
   assert.equal(marketRequests, 0);
+});
+
+test("plots a public route with system coordinates and aggregate activity", async (t) => {
+  const originalFetch = global.fetch;
+  const requestedRoute = [];
+  const names = new Map([
+    ["Minepire Route Origin", 30000142],
+    ["Minepire Route Midpoint", 30000143],
+    ["Minepire Route Destination", 30000144],
+  ]);
+  const positions = new Map([
+    [30000142, [0, 0, 0]],
+    [30000143, [9.4607304725808e15, 0, 0]],
+    [30000144, [1.89214609451616e16, 0, 0]],
+  ]);
+  global.fetch = async (url, options = {}) => {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.pathname.endsWith("/universe/ids/")) {
+      const requestedName = JSON.parse(options.body)[0];
+      return jsonResponse({
+        systems: [{ id: names.get(requestedName), name: requestedName }],
+      });
+    }
+    if (parsedUrl.pathname.includes("/route/")) {
+      requestedRoute.push(parsedUrl.pathname);
+      return jsonResponse([30000142, 30000143, 30000144]);
+    }
+    if (parsedUrl.pathname.includes("/universe/systems/")) {
+      const systemId = Number(parsedUrl.pathname.split("/").at(-2));
+      const name = [...names.entries()].find(([, id]) => id === systemId)[0];
+      const [x, y, z] = positions.get(systemId);
+      return jsonResponse({
+        name,
+        position: { x, y, z },
+        security_status: 0.5,
+      });
+    }
+    if (parsedUrl.pathname.endsWith("/universe/system_kills/")) {
+      return jsonResponse([
+        { system_id: 30000143, ship_kills: 7, pod_kills: 2, npc_kills: 10 },
+      ], { Date: "Fri, 11 Dec 2026 16:00:00 GMT" });
+    }
+    throw new Error(`Unexpected ESI URL ${url}`);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const route = await getNavigationRoute(
+    "Minepire Route Origin",
+    "Minepire Route Destination",
+  );
+
+  assert.deepEqual(requestedRoute, ["/latest/route/30000142/30000144/"]);
+  assert.equal(route.systems.length, 3);
+  assert.equal(route.systems[1].name, "Minepire Route Midpoint");
+  assert.equal(route.systems[1].shipKills, 7);
+  assert.equal(route.systems[1].podKills, 2);
+  assert.equal(route.systems[0].distanceToNextLy, 1);
+  assert.equal(route.directDistanceLy, 2);
+  assert.equal(route.fetchedAt, "Fri, 11 Dec 2026 16:00:00 GMT");
+});
+
+test("rejects invalid route requests before making ESI requests", async () => {
+  await assert.rejects(
+    getNavigationRoute("x", "Jita"),
+    /origin solar system name/,
+  );
+});
+
+test("rejects an oversized route before requesting per-system map data", async (t) => {
+  const originalFetch = global.fetch;
+  let systemRequests = 0;
+  global.fetch = async (url, options = {}) => {
+    const parsedUrl = new URL(url);
+    if (parsedUrl.pathname.endsWith("/universe/ids/")) {
+      const name = JSON.parse(options.body)[0];
+      return jsonResponse({
+        systems: [{ id: name === "Minepire Long Route Origin" ? 30000145 : 30000146, name }],
+      });
+    }
+    if (parsedUrl.pathname.includes("/route/")) {
+      return jsonResponse(Array.from({ length: 61 }, (_, index) => 30000150 + index));
+    }
+    if (parsedUrl.pathname.includes("/universe/systems/")) systemRequests += 1;
+    return jsonResponse([]);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  await assert.rejects(
+    getNavigationRoute("Minepire Long Route Origin", "Minepire Long Route Destination"),
+    /longer than 60 systems/,
+  );
+  assert.equal(systemRequests, 0);
 });

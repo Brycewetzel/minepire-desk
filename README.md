@@ -23,9 +23,9 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ---
 
-> **Project status:** Active development. The public [v0.2.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.2.0)
-> is an unsigned Windows preview with inventory appraisal and a local
-> Multibuy shopping list.
+> **Project status:** Active development. The public [v0.3.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.3.0)
+> is an unsigned Windows preview with public ESI route planning and local
+> scan comparison.
 
 ## The current build
 
@@ -35,6 +35,7 @@ An early-stage Windows companion for EVE Online, styled to match
 | **30-day Market Pulse** | Chart daily average, high, and low prices for a searched item and region. | Official public EVE ESI |
 | **Inventory Appraiser** | Paste an EVE inventory list to estimate buy cost or sell proceeds, then save an item shopping list and copy it for EVE Multibuy. | Official public EVE ESI + local list |
 | **Ratting Activity** | Browse systems by recent NPC kills or look up a system’s public activity. | Official public EVE ESI |
+| **Star Map & Intel** | Plot a shortest gate route, compare direct light-year range, review public route-system activity, and compare a pasted local scan with locally labeled pilots. | Official public EVE ESI + user-pasted/local data |
 | **Market Watchlist** | Save items and regions on this device and refresh their market results. | Local storage + public ESI |
 | **Ratting Session Log** | Record bounty, time, and kills; review estimated ISK/hour. | Local to this device |
 | **Buyback Calculator** | Estimate a payout from a quantity, price, and payout percentage. | User-entered values |
@@ -42,10 +43,10 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ### Planned, not available yet
 
-EVE SSO and character data, industry and blueprint planning, longer-range
-market analysis, a star map, fitting tools, automatic updates, and signed
-installers are not implemented. The app does not access personal or
-corporation wallets.
+EVE SSO and private character/corporation data, corporation dashboards,
+industry and blueprint planning, longer-range market analysis, a game
+overlay, automatic updates, and signed installers are not implemented. The
+app does not access personal or corporation wallets.
 
 The wider EVE tool genre also includes multi-pilot dashboards, corporation
 management, star maps and routes, fitting, PI, reactions, and production
@@ -84,7 +85,7 @@ GIFs with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
-The latest public release is v0.2.0, an unsigned preview. Build the portable
+The latest public release is v0.3.0, an unsigned preview. Build the portable
 Windows x64 package from source:
 
 1. Install [Node.js 20 or newer](https://nodejs.org/).
@@ -96,7 +97,7 @@ Windows x64 package from source:
    npm run dist:win
    ```
 
-4. Extract `dist/MinepireDesk-0.2.0-win-x64.zip` and run `Minepire Desk.exe`.
+4. Extract `dist/MinepireDesk-0.3.0-win-x64.zip` and run `Minepire Desk.exe`.
 
 In **Inventory Appraiser**, paste one item and quantity per line, choose a
 trade region, then select whether you are buying from sell orders or selling
@@ -104,6 +105,18 @@ to buy orders. The estimate walks observed order volumes, shows any unmatched
 quantity, and flags items when the ESI page cap means the order book is only
 partially sampled. Add resolved items to the local shopping list, then copy
 that list to paste into EVE Multibuy.
+
+In **Star Map & Intel**, enter exact EVE solar-system names to plot the public
+shortest gate route. The map uses ESI system coordinates and shows periodically
+updated aggregate ship/pod kills. Set thresholds to highlight route systems,
+and compare the origin-to-destination straight-line distance with a selected
+light-year range; this does not model ship, fuel, bridge, or cyno constraints.
+Checks are manual, not live alerts.
+
+Paste pilot names from the in-game Local list one per line and compare them
+with your trusted and watch-listed names. The scan paste is processed locally
+and is not sent to ESI or saved. Only the labels you choose to save are kept
+in local app storage. Unknown names are neutral, not automatically hostile.
 
 The app is unsigned, so Windows SmartScreen may show a warning. A portable
 build is a folder-based app, not an installer. User data is stored separately
@@ -118,7 +131,7 @@ npm test
 ```
 
 Public ESI requests are made in Electron’s main process. The renderer can only
-call the narrowly exposed market, history, appraisal, and system-activity
+call the narrowly exposed market, history, appraisal, route, and system-activity
 methods through the preload bridge. Clipboard access is limited to copying the
 shopping list. No EVE sign-in, wallet permission, remote script, or embedded
 website is used.
@@ -128,7 +141,8 @@ website is used.
 - Public market and system activity comes from EVE’s official ESI.
 - No EVE account credentials, personal wallet, or corporation wallet access
   are requested.
-- The market watchlist and session log stay on the local device.
+- The market watchlist, session log, alert thresholds, and pilot labels stay
+  on the local device. Pasted local-scan names are not saved or transmitted.
 - This is an independent third-party project, not affiliated with or endorsed
   by CCP hf. EVE Online and related materials are property of CCP hf.
 - Product references include [EVE Tools Suite](https://github.com/lacausecrypto/eve-tools-suite)
@@ -157,6 +171,20 @@ future work, not supported targets today.
 - [x] Public system activity lookup and ratting activity board.
 - [x] Local ratting session log, market watchlist, and buyback calculator.
 - [x] Inventory paste parser, sampled-order appraisal, and local Multibuy list.
+- [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
+
+### 0.3.0 · Public map and local intel
+
+- [x] Plot a public shortest gate route using ESI system positions and show
+  system activity from the public ESI kill feed.
+- [x] Compare direct light-year distance with a user-selected range and label
+  the result as a straight-line estimate, not a complete capital-ship planner.
+- [x] Configure ship/pod-kill thresholds and manually highlight route systems
+  that meet them; show source and update time, without claiming real-time or
+  private-channel intel.
+- [x] Paste local pilot names and compare against locally saved trusted and
+  watch-listed labels. Keep the pasted scan in memory only and classify
+  unknown pilots neutrally.
 - [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
 
 ### Next · Dashboard and local planning tools
@@ -193,11 +221,9 @@ future work, not supported targets today.
 
 ### Map, corporation tools, and overlay
 
-- [ ] Add a star map with system activity, routes, and jump-range tools, using
-  clearly identified public or user-supplied data.
-- [ ] Add local-scan paste and configurable intel alerts with visible data
-  sources; do not claim access to private intel channels unless the user
-  explicitly configures them.
+- [ ] Expand the route view into a broader navigable star map with regions,
+  nearby systems, and additional route/jump tools, while keeping data sources
+  visible.
 - [ ] Add corporation dashboards only for characters with the required EVE
   permissions. Keep corporation data separate from personal pilot data and
   explain access failures without silently hiding them.

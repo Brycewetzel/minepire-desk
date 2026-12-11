@@ -24,6 +24,9 @@
         <button class="nav-item active" data-view="ratting">
           <span>Ratting Activity</span>
         </button>
+        <button class="nav-item" data-view="navigation">
+          <span>Star Map &amp; Intel</span>
+        </button>
         <button class="nav-item" data-view="sessions">
           <span>My Ratting Sessions</span>
         </button>
@@ -106,6 +109,75 @@
             </table>
           </div>
         </article>
+      </section>
+
+      <section class="view" id="navigation">
+        <div class="panel">
+          <h2>Public route planner</h2>
+          <p class="muted">
+            Routes and system positions come from public EVE ESI. Route activity
+            uses ESI's periodically updated kill totals; it is not live intel.
+          </p>
+          <form id="navigation-form" class="route-form">
+            <label>
+              Origin system
+              <input name="origin" type="search" minlength="2" maxlength="100" placeholder="e.g. Perimeter" required />
+            </label>
+            <label>
+              Destination system
+              <input name="destination" type="search" minlength="2" maxlength="100" placeholder="e.g. Jita" required />
+            </label>
+            <label>
+              Direct jump range (ly)
+              <input name="jumpRange" type="number" min="0.1" max="100" step="0.1" value="5" required />
+            </label>
+            <label>
+              Ship-kill alert threshold
+              <input name="shipThreshold" type="number" min="0" max="10000" step="1" value="5" required />
+            </label>
+            <label>
+              Pod-kill alert threshold
+              <input name="podThreshold" type="number" min="0" max="10000" step="1" value="1" required />
+            </label>
+            <button type="submit">Plot route &amp; check activity</button>
+          </form>
+          <p class="muted">Set a kill threshold to 0 to disable that alert. Checks run only when you request a route; no background polling or private intel-channel access.</p>
+          <p id="navigation-status" class="feed-status" role="status" aria-live="polite">
+            Enter two systems to plot the shortest gate route and inspect public activity.
+          </p>
+          <div id="route-summary"></div>
+          <div id="route-map"></div>
+          <div id="route-systems" class="table-scroll"></div>
+        </div>
+        <div class="panel">
+          <h2>Local scan &amp; pilot labels</h2>
+          <p class="muted">
+            Paste pilot names from the in-game Local list, one name per line.
+            Label trusted and watch-listed names below. This comparison stays
+            on this device and does not identify unknown pilots as hostile.
+          </p>
+          <label class="appraisal-paste-label" for="local-scan-input">Pasted local scan</label>
+          <textarea id="local-scan-input" rows="6" maxlength="20000"
+            placeholder="Paste one pilot name per line"></textarea>
+          <div class="scan-label-grid">
+            <label>
+              Trusted pilots · one name per line
+              <textarea id="trusted-pilots" rows="4" maxlength="20000"></textarea>
+            </label>
+            <label>
+              Watch-listed pilots · one name per line
+              <textarea id="watched-pilots" rows="4" maxlength="20000"></textarea>
+            </label>
+          </div>
+          <div class="scan-actions">
+            <button id="save-pilot-labels" class="secondary" type="button">Save labels on this device</button>
+            <button id="analyze-local-scan" type="button">Compare local scan</button>
+          </div>
+          <p id="scan-status" class="feed-status" role="status" aria-live="polite">
+            Pasted scan names are analyzed in memory; only your label lists are saved locally.
+          </p>
+          <div id="local-scan-results"></div>
+        </div>
       </section>
 
       <section class="view" id="sessions">

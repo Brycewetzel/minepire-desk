@@ -1,7 +1,48 @@
+const LIGHT_YEAR_IN_METERS = 9.4607304725808e15;
+
 function calculatePayout(quantity, unitPrice, payoutPercent) {
   if (![quantity, unitPrice, payoutPercent].every(Number.isFinite)) return null;
   if (quantity < 0 || unitPrice < 0 || payoutPercent < 0 || payoutPercent > 100) return null;
   return quantity * unitPrice * (payoutPercent / 100);
+}
+
+function calculateLightYearDistance(left, right) {
+  if (
+    !Array.isArray(left)
+    || !Array.isArray(right)
+    || left.length !== 3
+    || right.length !== 3
+    || ![...left, ...right].every(Number.isFinite)
+  ) {
+    return null;
+  }
+  const distanceMeters = Math.hypot(
+    left[0] - right[0],
+    left[1] - right[1],
+    left[2] - right[2],
+  );
+  return distanceMeters / LIGHT_YEAR_IN_METERS;
+}
+
+function parsePilotNames(text, maxNames = 250) {
+  if (typeof text !== "string" || text.length > 20000) {
+    throw new Error("The local scan paste must be text under 20,000 characters.");
+  }
+
+  const pilots = new Map();
+  for (const [index, rawLine] of text.split(/\r?\n/).entries()) {
+    const name = rawLine.trim().replace(/^[•*-]\s*/, "");
+    if (!name) continue;
+    if (name.length < 2 || name.length > 100 || /[\u0000-\u001f]/.test(name)) {
+      throw new Error(`Pilot name on line ${index + 1} is invalid.`);
+    }
+    const key = name.toLowerCase();
+    if (!pilots.has(key)) pilots.set(key, name);
+    if (pilots.size > maxNames) {
+      throw new Error(`The local scan is limited to ${maxNames} unique pilot names.`);
+    }
+  }
+  return [...pilots.values()];
 }
 
 function summarizeMarketOrders(orders) {
@@ -183,7 +224,9 @@ function parseInventoryText(text, maxItems = 20) {
 if (typeof module !== "undefined") {
   module.exports = {
     calculateMarketOrderEstimate,
+    calculateLightYearDistance,
     calculatePayout,
+    parsePilotNames,
     parseInventoryText,
     summarizeMarketHistory,
     summarizeMarketOrders,
@@ -191,7 +234,9 @@ if (typeof module !== "undefined") {
 } else {
   globalThis.MinepireCalculations = {
     calculateMarketOrderEstimate,
+    calculateLightYearDistance,
     calculatePayout,
+    parsePilotNames,
     parseInventoryText,
     summarizeMarketHistory,
     summarizeMarketOrders,

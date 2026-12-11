@@ -5,6 +5,7 @@ const {
   getMarketHistory,
   getMarketAppraisal,
   getMarketOrders,
+  getNavigationRoute,
   getRattingBoard,
   getSystemRatting,
 } = require("./esi");
@@ -31,6 +32,8 @@ registerTrustedHandler("esi:market", (name, regionId) => getMarketOrders(name, r
 registerTrustedHandler("esi:market-history", (typeId, regionId) => getMarketHistory(typeId, regionId));
 registerTrustedHandler("esi:market-appraisal", (items, regionId, side) =>
   getMarketAppraisal(items, regionId, side));
+registerTrustedHandler("esi:navigation-route", (origin, destination) =>
+  getNavigationRoute(origin, destination));
 registerTrustedHandler("esi:ratting-board", () => getRattingBoard());
 registerTrustedHandler("esi:system-ratting", (name) => getSystemRatting(name));
 registerTrustedHandler("clipboard:multibuy", (text) => {
