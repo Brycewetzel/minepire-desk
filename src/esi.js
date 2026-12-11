@@ -3,7 +3,7 @@ const MAX_MARKET_PAGES = 20;
 const DEFAULT_CACHE_TTL_MS = 30000;
 const MARKET_REGIONS = new Set([10000002, 10000043, 10000032, 10000030, 10000042]);
 const responseCache = new Map();
-const { summarizeMarketOrders } = require("./calculations");
+const { summarizeMarketHistory, summarizeMarketOrders } = require("./calculations");
 
 async function fetchEsiJson(path, options = {}) {
   let response;
@@ -162,6 +162,32 @@ async function getMarketOrders(name, regionId) {
   });
 }
 
+async function getMarketHistory(typeId, regionId) {
+  validateRegionId(regionId);
+  if (!Number.isSafeInteger(typeId) || typeId <= 0) {
+    throw new Error("Choose a valid EVE item before requesting market history.");
+  }
+
+  return cached(`history:${regionId}:${typeId}`, async () => {
+    const response = await fetchEsiJson(
+      `/markets/${regionId}/history/?datasource=tranquility&type_id=${typeId}`,
+    );
+    if (!Array.isArray(response.data)) {
+      throw new Error("EVE ESI returned invalid market history. Please try again later.");
+    }
+
+    return {
+      value: {
+        typeId,
+        regionId,
+        fetchedAt: response.date ?? new Date().toISOString(),
+        points: summarizeMarketHistory(response.data),
+      },
+      expiresAt: response.expiresAt,
+    };
+  });
+}
+
 async function getSystemRatting(name) {
   if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
     throw new Error("Enter a solar system name between 2 and 100 characters.");
@@ -218,4 +244,9 @@ async function getRattingBoard() {
   });
 }
 
-module.exports = { getMarketOrders, getRattingBoard, getSystemRatting };
+module.exports = {
+  getMarketHistory,
+  getMarketOrders,
+  getRattingBoard,
+  getSystemRatting,
+};

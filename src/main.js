@@ -1,7 +1,12 @@
 const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
-const { getMarketOrders, getRattingBoard, getSystemRatting } = require("./esi");
+const {
+  getMarketHistory,
+  getMarketOrders,
+  getRattingBoard,
+  getSystemRatting,
+} = require("./esi");
 
 function isTrustedRenderer(frame) {
   try {
@@ -22,6 +27,7 @@ function registerEsiHandler(channel, handler) {
 }
 
 registerEsiHandler("esi:market", (name, regionId) => getMarketOrders(name, regionId));
+registerEsiHandler("esi:market-history", (typeId, regionId) => getMarketHistory(typeId, regionId));
 registerEsiHandler("esi:ratting-board", () => getRattingBoard());
 registerEsiHandler("esi:system-ratting", (name) => getSystemRatting(name));
 

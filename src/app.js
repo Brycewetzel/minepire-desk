@@ -17,6 +17,7 @@ const regionNames = {
 const MAX_SAVED_SESSIONS = 500;
 let rattingRequestId = 0;
 let marketRequestId = 0;
+let marketHistoryRequestId = 0;
 
 function readLocal(key, fallback) {
   try {
@@ -195,6 +196,7 @@ document.querySelector("#market-form").addEventListener("submit", async (event) 
 
 async function loadMarketItem(name, regionId, saveToWatchlist = false) {
   const requestId = ++marketRequestId;
+  marketHistoryRequestId += 1;
   const status = document.querySelector("#market-status");
   const resultElement = document.querySelector("#market-result");
   const submitButton = document.querySelector("#market-form button[type=submit]");
@@ -249,10 +251,114 @@ function renderMarketResult(result) {
         </tbody>
       </table>
     </div>
+    <div class="market-history">
+      <div class="market-history-heading">
+        <div>
+          <h3>30-day market pulse</h3>
+          <p class="muted">Daily average and observed price range · EVE public market history</p>
+        </div>
+        <button id="load-market-history" class="secondary" type="button">Load chart</button>
+      </div>
+      <div id="market-history-content" aria-live="polite"></div>
+    </div>
   `;
   document.querySelector("#save-market-item").addEventListener("click", () => {
     saveWatchlistItem(result);
   });
+  document.querySelector("#load-market-history").addEventListener("click", () => {
+    loadMarketHistory(result.typeId, result.regionId, result.itemName);
+  });
+}
+
+async function loadMarketHistory(typeId, regionId, itemName) {
+  const requestId = ++marketHistoryRequestId;
+  const button = document.querySelector("#load-market-history");
+  const container = document.querySelector("#market-history-content");
+  if (!button || !container) return;
+  button.disabled = true;
+  container.textContent = "Reading 30 days of public market history…";
+
+  try {
+    const history = await window.minepireDesk.getMarketHistory(typeId, regionId);
+    if (requestId !== marketHistoryRequestId) return;
+    renderMarketHistory(container, history, itemName);
+  } catch (error) {
+    if (requestId === marketHistoryRequestId) {
+      container.textContent = error.message;
+    }
+  } finally {
+    if (requestId === marketHistoryRequestId && button.isConnected) {
+      button.disabled = false;
+    }
+  }
+}
+
+function renderMarketHistory(container, history, itemName) {
+  const points = history.points;
+  if (!points.length) {
+    container.innerHTML = '<p class="muted">No daily market history is available for this item and region.</p>';
+    return;
+  }
+
+  const chart = { left: 70, right: 690, top: 16, bottom: 190 };
+  const dataMinimum = Math.min(...points.map((point) => point.lowest));
+  const dataMaximum = Math.max(...points.map((point) => point.highest));
+  const padding = Math.max(Math.abs(dataMaximum) * 0.05, 1);
+  const minimum = dataMinimum === dataMaximum
+    ? Math.max(0, dataMinimum - padding)
+    : dataMinimum;
+  const maximum = dataMinimum === dataMaximum
+    ? dataMaximum + padding
+    : dataMaximum;
+  const range = maximum - minimum;
+  const x = (index) => points.length === 1
+    ? (chart.left + chart.right) / 2
+    : chart.left + (index / (points.length - 1)) * (chart.right - chart.left);
+  const y = (price) => chart.bottom - ((price - minimum) / range) * (chart.bottom - chart.top);
+  const coordinates = (key) => points
+    .map((point, index) => `${x(index).toFixed(1)},${y(point[key]).toFixed(1)}`);
+  const high = coordinates("highest");
+  const low = coordinates("lowest");
+  const average = coordinates("average");
+  const area = `${high.join(" ")} ${low.toReversed().join(" ")}`;
+  const gridLines = Array.from({ length: 4 }, (_, index) => {
+    const ratio = index / 3;
+    const price = maximum - (ratio * (maximum - minimum));
+    const gridY = chart.top + (ratio * (chart.bottom - chart.top));
+    return `
+      <line class="chart-gridline" x1="${chart.left}" y1="${gridY}" x2="${chart.right}" y2="${gridY}" />
+      <text class="chart-axis-label" x="${chart.left - 10}" y="${gridY + 4}" text-anchor="end">${formatPrice(price)}</text>
+    `;
+  }).join("");
+  const firstDate = points[0].date;
+  const lastDate = points.at(-1).date;
+
+  container.innerHTML = `
+    <div class="market-history-meta">
+      <span>${firstDate} — ${lastDate}</span>
+      <span>${points.length} daily points</span>
+      <span>Updated ${formatTimestamp(history.fetchedAt)}</span>
+    </div>
+    <div class="market-chart-scroll">
+      <svg class="market-chart" viewBox="0 0 720 228" role="img"
+        aria-label="Thirty-day price history for ${escapeHtml(itemName)}">
+        <title>30-day price pulse for ${escapeHtml(itemName)}</title>
+        <desc>Daily average price in mint, with observed high and low prices shown in gold and muted blue.</desc>
+        ${gridLines}
+        <polygon class="chart-range" points="${area}" />
+        <polyline class="chart-high" points="${high.join(" ")}" />
+        <polyline class="chart-low" points="${low.join(" ")}" />
+        <polyline class="chart-average" points="${average.join(" ")}" />
+        <text class="chart-date-label" x="${chart.left}" y="218">${firstDate}</text>
+        <text class="chart-date-label" x="${chart.right}" y="218" text-anchor="end">${lastDate}</text>
+      </svg>
+    </div>
+    <div class="market-chart-legend">
+      <span><i class="legend-average"></i> Daily average</span>
+      <span><i class="legend-high"></i> Daily high</span>
+      <span><i class="legend-low"></i> Daily low</span>
+    </div>
+  `;
 }
 
 function readWatchlist() {

@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { getMarketOrders } = require("../src/esi");
+const { getMarketHistory, getMarketOrders } = require("../src/esi");
 
 function jsonResponse(data, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -108,5 +108,32 @@ test("explains ESI rate limits and provides the retry delay", async (t) => {
   await assert.rejects(
     getMarketOrders("Minepire Rate Limited Widget", 10000002),
     /rate-limiting requests\. Try again in about 2 seconds/,
+  );
+});
+
+test("loads recent regional market history for a valid EVE item", async (t) => {
+  const originalFetch = global.fetch;
+  let requestedUrl;
+  global.fetch = async (url) => {
+    requestedUrl = new URL(url);
+    return jsonResponse([
+      { date: "2026-12-10", average: 12, highest: 14, lowest: 10, volume: 25, order_count: 7 },
+    ]);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const result = await getMarketHistory(880004, 10000002);
+
+  assert.equal(requestedUrl.pathname, "/latest/markets/10000002/history/");
+  assert.equal(requestedUrl.searchParams.get("type_id"), "880004");
+  assert.equal(result.regionId, 10000002);
+  assert.equal(result.points.length, 1);
+  assert.equal(result.points[0].average, 12);
+});
+
+test("rejects invalid item IDs before requesting market history", async () => {
+  await assert.rejects(
+    getMarketHistory(0, 10000002),
+    /valid EVE item/,
   );
 });

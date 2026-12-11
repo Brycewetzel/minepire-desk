@@ -143,6 +143,27 @@ th { color: var(--muted); font-size: 12px; font-weight: 600; }
 .market-summary span, .market-summary small { color: var(--muted); }
 .market-summary strong { font: 700 20px/1.1 var(--font-display); color: var(--mint); }
 .market-actions { margin: 14px 0; }
+.market-history { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 20px; }
+.market-history-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.market-history-heading h3 { margin: 0 0 5px; font-size: 19px; letter-spacing: 0.06em; text-transform: uppercase; }
+.market-history-heading p { margin: 0; font-size: 12px; }
+.market-history-meta { display: flex; flex-wrap: wrap; gap: 8px 18px; color: var(--muted); font-size: 11px; margin: 14px 0 8px; }
+.market-chart-scroll { overflow-x: auto; }
+.market-chart { display: block; min-width: 560px; width: 100%; height: auto; overflow: visible; }
+.chart-gridline { stroke: var(--line); stroke-width: 1; }
+.chart-axis-label, .chart-date-label { fill: var(--muted); font: 10px var(--font-body); }
+.chart-range { fill: rgba(111, 227, 208, 0.1); }
+.market-chart polyline { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1000; animation: chart-draw 1.2s ease-out both; }
+.chart-high { stroke: var(--gold); stroke-width: 1.5; opacity: 0.85; }
+.chart-low { stroke: var(--dim); stroke-width: 1.5; }
+.chart-average { stroke: var(--mint); stroke-width: 3; filter: drop-shadow(0 0 4px rgba(111, 227, 208, 0.5)); }
+.market-chart-legend { display: flex; flex-wrap: wrap; gap: 16px; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.market-chart-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.market-chart-legend i { width: 14px; height: 3px; display: inline-block; }
+.legend-average { background: var(--mint); }
+.legend-high { background: var(--gold); }
+.legend-low { background: var(--dim); }
+@keyframes chart-draw { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
 
 @media (max-width: 1000px) {
   .sidebar { width: 210px; }
@@ -156,4 +177,8 @@ th { color: var(--muted); font-size: 12px; font-weight: 600; }
   .card-grid, .market-summary { grid-template-columns: 1fr; }
   .market-form { grid-template-columns: 1fr; }
   .live-indicator { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }

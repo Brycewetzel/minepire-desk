@@ -1,6 +1,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { calculatePayout, summarizeMarketOrders } = require("../src/calculations");
+const {
+  calculatePayout,
+  summarizeMarketHistory,
+  summarizeMarketOrders,
+} = require("../src/calculations");
 
 test("calculates an exact buyback payout", () => {
   assert.equal(calculatePayout(281, 165000, 100), 46365000);
@@ -34,4 +38,25 @@ test("reports missing sides when a market has no active orders", () => {
   assert.equal(summary.highestBuy, null);
   assert.equal(summary.sellOrderCount, 0);
   assert.equal(summary.buyOrderCount, 0);
+});
+
+test("keeps the latest 30 valid history points in chronological order", () => {
+  const history = [
+    { date: "2026-12-12", average: 20, highest: 25, lowest: 15 },
+    { date: "2026-11-11", average: 20, highest: 25, lowest: 15 },
+    { date: "2026-12-10", average: 12, highest: 14, lowest: 10, volume: 25, order_count: 7 },
+    { date: "2026-12-09", average: Number.NaN, highest: 14, lowest: 10 },
+  ];
+
+  assert.deepEqual(
+    summarizeMarketHistory(history, new Date("2026-12-11T12:00:00Z")),
+    [{
+      date: "2026-12-10",
+      average: 12,
+      highest: 14,
+      lowest: 10,
+      volume: 25,
+      orderCount: 7,
+    }],
+  );
 });

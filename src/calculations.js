@@ -28,8 +28,46 @@ function summarizeMarketOrders(orders) {
   };
 }
 
+function summarizeMarketHistory(history, asOf = new Date()) {
+  if (!Array.isArray(history) || Number.isNaN(asOf.getTime())) return [];
+
+  const today = asOf.toISOString().slice(0, 10);
+  const firstDay = new Date(`${today}T00:00:00.000Z`);
+  firstDay.setUTCDate(firstDay.getUTCDate() - 29);
+  const cutoff = firstDay.toISOString().slice(0, 10);
+
+  return history
+    .filter((entry) =>
+      entry
+      && typeof entry.date === "string"
+      && /^\d{4}-\d{2}-\d{2}$/.test(entry.date)
+      && entry.date >= cutoff
+      && entry.date <= today
+      && Number.isFinite(entry.average)
+      && Number.isFinite(entry.highest)
+      && Number.isFinite(entry.lowest)
+      && entry.average >= 0
+      && entry.highest >= 0
+      && entry.lowest >= 0,
+    )
+    .toSorted((left, right) => left.date.localeCompare(right.date))
+    .slice(-30)
+    .map((entry) => ({
+      date: entry.date,
+      average: entry.average,
+      highest: entry.highest,
+      lowest: entry.lowest,
+      volume: Number.isSafeInteger(entry.volume) ? entry.volume : 0,
+      orderCount: Number.isSafeInteger(entry.order_count) ? entry.order_count : 0,
+    }));
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { calculatePayout, summarizeMarketOrders };
+  module.exports = { calculatePayout, summarizeMarketHistory, summarizeMarketOrders };
 } else {
-  globalThis.MinepireCalculations = { calculatePayout, summarizeMarketOrders };
+  globalThis.MinepireCalculations = {
+    calculatePayout,
+    summarizeMarketHistory,
+    summarizeMarketOrders,
+  };
 }

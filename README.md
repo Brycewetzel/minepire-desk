@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/minepire-desk-banner.svg" alt="Minepire Desk — New Eden operations console" width="100%" />
+
 # MINEPIRE DESK
 
 ### New Eden intelligence, in a Minepire operations console.
@@ -30,6 +32,7 @@ An early-stage Windows companion for EVE Online, styled to match
 | Tool | What it does | Data |
 |---|---|---|
 | **Regional Market Browser** | Look up an item’s active buy and sell orders across The Forge, Domain, Sinq Laison, Heimatar, and Metropolis. | Official public EVE ESI |
+| **30-day Market Pulse** | Chart daily average, high, and low prices for a searched item and region. | Official public EVE ESI |
 | **Ratting Activity** | Browse systems by recent NPC kills or look up a system’s public activity. | Official public EVE ESI |
 | **Market Watchlist** | Save items and regions on this device and refresh their market results. | Local storage + public ESI |
 | **Ratting Session Log** | Record bounty, time, and kills; review estimated ISK/hour. | Local to this device |
@@ -38,15 +41,28 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ### Planned, not available yet
 
-EVE SSO and character data, industry and blueprint planning, richer market
-history, automatic updates, a signed installer, and paid activation are not
-implemented. The app does not access personal or corporation wallets.
+EVE SSO and character data, industry and blueprint planning, longer-range
+market analysis, automatic updates, a signed installer, and paid activation
+are not implemented. The app does not access personal or corporation wallets.
 
 ## A familiar Minepire look
 
 The interface uses the same deep-navy surfaces, mint highlights, restrained
 gold accents, and condensed display typography as
 [minepire.online](https://minepire.online/).
+
+<div align="center">
+
+### THE MARKET IS ALWAYS MOVING
+
+<img src="docs/assets/market-pulse.gif" alt="Animated Minepire market pulse chart with an orbital scanner" width="560" />
+
+*Original animated artwork; the app’s market chart uses live public ESI history.*
+
+</div>
+
+The banner and animated preview are original project artwork. Regenerate the
+GIF with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
@@ -77,9 +93,9 @@ npm test
 ```
 
 Public ESI requests are made in Electron’s main process. The renderer can only
-call the narrowly exposed market and system-activity methods through the
-preload bridge. No EVE sign-in, wallet permission, remote script, or embedded
-website is used.
+call the narrowly exposed market, market-history, and system-activity methods
+through the preload bridge. No EVE sign-in, wallet permission, remote script,
+or embedded website is used.
 
 ## Privacy and trust
 
@@ -93,12 +109,11 @@ website is used.
   and [EVE Retroindustry](https://github.com/EVERetroIndustry/Eve-retroindustry);
   this project has its own code and Minepire branding.
 
-## Repository access and license
+## Source and license
 
-This repository is currently **private**. Its contents are visible only to
-people who have been granted access. There is no `LICENSE` file yet, so the
-source is not currently licensed for public reuse—even if the repository is
-later made public.
+This repository is **public**. There is no `LICENSE` file yet, so the source
+is visible but is not currently licensed for public reuse. EVE Online and
+related materials remain the property of CCP hf.
 
 ---
 

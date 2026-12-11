@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="420" viewBox="0 0 1280 420" role="img" aria-labelledby="title description">
+  <title id="title">Minepire Desk — New Eden operations console</title>
+  <desc id="description">Original Minepire-themed illustration with a teal orbital display and live market chart.</desc>
+  <defs>
+    <linearGradient id="background" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#080d13"/>
+      <stop offset=".58" stop-color="#0d1920"/>
+      <stop offset="1" stop-color="#14282b"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop offset="0" stop-color="#46bda9" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#46bda9" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="chart" x1="0" x2="0" y1="0" y2="1">
+      <stop offset="0" stop-color="#6fe3d0" stop-opacity=".3"/>
+      <stop offset="1" stop-color="#6fe3d0" stop-opacity="0"/>
+    </linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0H0V32" fill="none" stroke="#597477" stroke-opacity=".14"/>
+    </pattern>
+  </defs>
+  <rect width="1280" height="420" fill="url(#background)"/>
+  <rect width="1280" height="420" fill="url(#grid)"/>
+  <ellipse cx="1040" cy="210" rx="330" ry="250" fill="url(#glow)"/>
+
+  <g fill="#9aa8af" font-family="Arial, sans-serif" font-size="12" font-weight="700" letter-spacing="3">
+    <text x="68" y="58">MINEPIRE CORPORATION // MPIRC</text>
+    <text x="68" y="376" fill="#6fe3d0">PUBLIC EVE DATA</text>
+    <text x="252" y="376">MARKET INTELLIGENCE</text>
+    <text x="505" y="376">RATTING ACTIVITY</text>
+  </g>
+  <path d="M68 76H594" stroke="#26343e"/>
+  <text x="62" y="177" fill="#f2f4f1" font-family="Arial Narrow, Arial, sans-serif" font-size="76" font-weight="800" letter-spacing="2">MINEPIRE</text>
+  <text x="66" y="237" fill="#6fe3d0" font-family="Arial Narrow, Arial, sans-serif" font-size="48" font-weight="700" letter-spacing="8">DESK</text>
+  <text x="68" y="282" fill="#9aa8af" font-family="Arial, sans-serif" font-size="16">New Eden intelligence, in an operations console.</text>
+  <g transform="translate(68 316)">
+    <rect width="174" height="34" fill="#6fe3d0"/>
+    <text x="16" y="22" fill="#071016" font-family="Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">WINDOWS COMPANION</text>
+  </g>
+
+  <g transform="translate(690 60)">
+    <rect width="520" height="300" fill="#0b141b" fill-opacity=".85" stroke="#26343e"/>
+    <rect x="1" y="1" width="518" height="298" fill="url(#grid)" opacity=".8"/>
+    <g fill="#9aa8af" font-family="Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="2">
+      <text x="22" y="28">30-DAY MARKET PULSE</text>
+      <text x="390" y="28" fill="#cfac73">TRANQUILITY</text>
+    </g>
+    <g stroke="#26343e">
+      <path d="M24 70H496M24 120H496M24 170H496M24 220H496"/>
+      <path d="M120 45V250M220 45V250M320 45V250M420 45V250"/>
+    </g>
+    <path d="M28 211L71 196L112 205L153 166L194 175L235 139L276 153L317 108L358 120L399 92L440 104L492 63V250H28Z" fill="url(#chart)"/>
+    <path d="M28 211L71 196L112 205L153 166L194 175L235 139L276 153L317 108L358 120L399 92L440 104L492 63" fill="none" stroke="#6fe3d0" stroke-width="3"/>
+    <path d="M28 231L71 216L112 225L153 186L194 195L235 159L276 173L317 128L358 140L399 112L440 124L492 83" fill="none" stroke="#cfac73" stroke-opacity=".75" stroke-width="1.5"/>
+    <circle cx="492" cy="63" r="5" fill="#6fe3d0"/>
+    <circle cx="492" cy="63" r="11" fill="none" stroke="#6fe3d0" stroke-opacity=".35"/>
+    <g fill="#9aa8af" font-family="Arial, sans-serif" font-size="9">
+      <text x="24" y="274">30 DAYS AGO</text>
+      <text x="448" y="274">TODAY</text>
+    </g>
+  </g>
+  <g fill="none" stroke="#6fe3d0">
+    <circle cx="1105" cy="322" r="20" stroke-opacity=".4"/>
+    <circle cx="1105" cy="322" r="30" stroke-opacity=".2"/>
+    <path d="M1072 322H1138M1105 289V355" stroke-opacity=".45"/>
+  </g>
+  <circle cx="1105" cy="322" r="3" fill="#cfac73"/>
+  <path d="M0 408H1280" stroke="#6fe3d0" stroke-opacity=".45"/>
+</svg>
