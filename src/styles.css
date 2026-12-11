@@ -165,6 +165,29 @@ th { color: var(--muted); font-size: 12px; font-weight: 600; }
 .legend-low { background: var(--dim); }
 @keyframes chart-draw { from { stroke-dashoffset: 1000; } to { stroke-dashoffset: 0; } }
 
+.appraisal-paste-label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+textarea {
+  width: 100%; resize: vertical; border: 1px solid var(--line); background: #0d131a;
+  color: var(--text); padding: 12px; outline: none; line-height: 1.55;
+  font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+textarea:focus { border-color: var(--mint); }
+.appraisal-options { margin-top: 12px; grid-template-columns: minmax(200px, 1fr) minmax(220px, 1fr) auto; }
+.appraisal-options label { color: var(--muted); display: grid; gap: 8px; font-size: 13px; }
+.appraisal-options select { width: 100%; }
+.appraisal-total {
+  display: flex; justify-content: space-between; align-items: end; gap: 16px;
+  padding: 16px; margin: 12px 0; background: var(--panel-2);
+  border-left: 3px solid var(--mint);
+}
+.appraisal-total div { display: grid; gap: 6px; }
+.appraisal-total div > span { color: var(--muted); font-size: 12px; }
+.appraisal-total strong { color: var(--mint); font: 700 28px/1 var(--font-display); }
+.appraisal-actions, .shopping-list-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.appraisal-actions { margin-top: 16px; }
+.appraisal-actions .muted { font-size: 11px; }
+.shopping-list-actions { justify-content: end; }
+
 @media (max-width: 1000px) {
   .sidebar { width: 210px; }
   main { margin-left: 210px; }
@@ -176,6 +199,9 @@ th { color: var(--muted); font-size: 12px; font-weight: 600; }
   .view { padding: 20px; }
   .card-grid, .market-summary { grid-template-columns: 1fr; }
   .market-form { grid-template-columns: 1fr; }
+  .appraisal-options { grid-template-columns: 1fr; }
+  .appraisal-actions, .appraisal-total { align-items: stretch; flex-direction: column; }
+  .shopping-list-actions { flex-wrap: wrap; }
   .live-indicator { display: none; }
 }
 

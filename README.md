@@ -23,9 +23,9 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ---
 
-> **Project status:** The source is in active development. There is no
-> signed, public release yet. The current Windows build is unsigned and some
-> planned tools and integrations are not implemented.
+> **Project status:** Active development. The public v0.1.0 release is an
+> unsigned Windows preview. The v0.2.0 source adds inventory appraisal and a
+> Multibuy shopping list; the updated binary is not released yet.
 
 ## The current build
 
@@ -33,6 +33,7 @@ An early-stage Windows companion for EVE Online, styled to match
 |---|---|---|
 | **Regional Market Browser** | Look up an item’s active buy and sell orders across The Forge, Domain, Sinq Laison, Heimatar, and Metropolis. | Official public EVE ESI |
 | **30-day Market Pulse** | Chart daily average, high, and low prices for a searched item and region. | Official public EVE ESI |
+| **Inventory Appraiser** | Paste an EVE inventory list to estimate buy cost or sell proceeds, then save an item shopping list and copy it for EVE Multibuy. | Official public EVE ESI + local list |
 | **Ratting Activity** | Browse systems by recent NPC kills or look up a system’s public activity. | Official public EVE ESI |
 | **Market Watchlist** | Save items and regions on this device and refresh their market results. | Local storage + public ESI |
 | **Ratting Session Log** | Record bounty, time, and kills; review estimated ISK/hour. | Local to this device |
@@ -44,6 +45,12 @@ An early-stage Windows companion for EVE Online, styled to match
 EVE SSO and character data, industry and blueprint planning, longer-range
 market analysis, automatic updates, a signed installer, and paid activation
 are not implemented. The app does not access personal or corporation wallets.
+
+The wider EVE tool genre also includes multi-pilot dashboards, corporation
+management, star maps and routes, fitting, PI, reactions, and production
+planning. Those are future possibilities, not claims about the current app.
+Minepire Desk uses the reference projects for broad product direction and
+builds its own Minepire-branded implementation.
 
 ## A familiar Minepire look
 
@@ -61,13 +68,23 @@ gold accents, and condensed display typography as
 
 </div>
 
-The banner and animated preview are original project artwork. Regenerate the
-GIF with `python3 scripts/generate-market-pulse.py`.
+<div align="center">
+
+### CARGO SCAN · APPRAISE · BUILD YOUR LIST
+
+<img src="docs/assets/inventory-scanner.gif" alt="Animated cargo scanner sweeping across inventory crates" width="560" />
+
+*Paste a cargo manifest, compare buy and sell estimates, and save a Multibuy list.*
+
+</div>
+
+The banner and animated previews are original project artwork. Regenerate the
+GIFs with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
-There is not yet a public GitHub release. Developers can build the portable
-Windows x64 package from source:
+The latest public release is a v0.1.0 preview and does not include every
+feature listed above. Build the v0.2.0 portable Windows x64 package from source:
 
 1. Install [Node.js 20 or newer](https://nodejs.org/).
 2. Clone this repository and open its folder.
@@ -78,7 +95,14 @@ Windows x64 package from source:
    npm run dist:win
    ```
 
-4. Extract `dist/MinepireDesk-0.1.0-win-x64.zip` and run `Minepire Desk.exe`.
+4. Extract `dist/MinepireDesk-0.2.0-win-x64.zip` and run `Minepire Desk.exe`.
+
+In **Inventory Appraiser**, paste one item and quantity per line, choose a
+trade region, then select whether you are buying from sell orders or selling
+to buy orders. The estimate walks observed order volumes, shows any unmatched
+quantity, and flags items when the ESI page cap means the order book is only
+partially sampled. Add resolved items to the local shopping list, then copy
+that list to paste into EVE Multibuy.
 
 The app is unsigned, so Windows SmartScreen may show a warning. A portable
 build is a folder-based app, not an installer. User data is stored separately
@@ -93,9 +117,10 @@ npm test
 ```
 
 Public ESI requests are made in Electron’s main process. The renderer can only
-call the narrowly exposed market, market-history, and system-activity methods
-through the preload bridge. No EVE sign-in, wallet permission, remote script,
-or embedded website is used.
+call the narrowly exposed market, history, appraisal, and system-activity
+methods through the preload bridge. Clipboard access is limited to copying the
+shopping list. No EVE sign-in, wallet permission, remote script, or embedded
+website is used.
 
 ## Privacy and trust
 

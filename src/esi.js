@@ -1,9 +1,15 @@
 const ESI_BASE = "https://esi.evetech.net/latest";
 const MAX_MARKET_PAGES = 20;
+const MAX_APPRAISAL_PAGES = 5;
+const MAX_APPRAISAL_ITEMS = 20;
 const DEFAULT_CACHE_TTL_MS = 30000;
 const MARKET_REGIONS = new Set([10000002, 10000043, 10000032, 10000030, 10000042]);
 const responseCache = new Map();
-const { summarizeMarketHistory, summarizeMarketOrders } = require("./calculations");
+const {
+  calculateMarketOrderEstimate,
+  summarizeMarketHistory,
+  summarizeMarketOrders,
+} = require("./calculations");
 
 async function fetchEsiJson(path, options = {}) {
   let response;
@@ -188,6 +194,126 @@ async function getMarketHistory(typeId, regionId) {
   });
 }
 
+async function getMarketAppraisal(items, regionId, side) {
+  validateRegionId(regionId);
+  if (!Array.isArray(items) || items.length === 0 || items.length > MAX_APPRAISAL_ITEMS) {
+    throw new Error(`Appraisal needs between 1 and ${MAX_APPRAISAL_ITEMS} different items.`);
+  }
+  if (side !== "buy" && side !== "sell") {
+    throw new Error("Choose whether you are buying from sell orders or selling to buy orders.");
+  }
+
+  const normalizedItems = items.map((item) => {
+    if (
+      !item
+      || typeof item.name !== "string"
+      || item.name.trim().length < 2
+      || item.name.trim().length > 100
+      || !Number.isSafeInteger(item.quantity)
+      || item.quantity <= 0
+    ) {
+      throw new Error("Every appraisal item needs a valid EVE item name and positive whole-number quantity.");
+    }
+    return { name: item.name.trim(), quantity: item.quantity };
+  });
+  const cacheKey = `appraisal:${regionId}:${side}:${normalizedItems
+    .map((item) => `${item.name.toLowerCase()}=${item.quantity}`)
+    .join("|")}`;
+
+  return cached(cacheKey, async () => {
+    const lookup = await fetchEsiJson("/universe/ids/?datasource=tranquility&language=en", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(normalizedItems.map((item) => item.name)),
+    });
+    const types = lookup.data.inventory_types ?? [];
+    const typesByName = new Map(types.map((type) => [type.name.toLowerCase(), type]));
+    const expiresAt = { value: lookup.expiresAt };
+    const queue = normalizedItems.map((item) => ({
+      ...item,
+      type: typesByName.get(item.name.toLowerCase()),
+    }));
+
+    async function appraiseItem(item) {
+      if (!item.type) {
+        return {
+          name: item.name,
+          quantity: item.quantity,
+          typeId: null,
+          unitPrice: null,
+          total: null,
+          matchedTotal: 0,
+          matchedQuantity: 0,
+          unfilledQuantity: item.quantity,
+          error: "No exact EVE item match.",
+          partial: false,
+        };
+      }
+
+      const firstPage = await fetchMarketPage(regionId, item.type.id, 1);
+      const pagesFetched = Math.min(firstPage.pages, MAX_APPRAISAL_PAGES);
+      const orders = [...firstPage.orders];
+      expiresAt.value = Math.min(expiresAt.value, firstPage.expiresAt);
+
+      for (let page = 2; page <= pagesFetched; page += 4) {
+        const pages = Array.from(
+          { length: Math.min(4, pagesFetched - page + 1) },
+          (_, offset) => fetchMarketPage(regionId, item.type.id, page + offset),
+        );
+        const results = await Promise.all(pages);
+        for (const result of results) {
+          orders.push(...result.orders);
+          expiresAt.value = Math.min(expiresAt.value, result.expiresAt);
+        }
+      }
+
+      const estimate = calculateMarketOrderEstimate(orders, item.quantity, side);
+      const orderSide = side === "buy" ? "sell" : "buy";
+      return {
+        name: item.type.name,
+        quantity: item.quantity,
+        typeId: item.type.id,
+        unitPrice: estimate.averagePrice,
+        total: estimate.total,
+        matchedTotal: estimate.matchedTotal,
+        matchedQuantity: estimate.matchedQuantity,
+        unfilledQuantity: estimate.unfilledQuantity,
+        error: estimate.matchedQuantity === 0
+          ? `No ${orderSide} orders found.`
+          : estimate.unfilledQuantity > 0
+            ? `${estimate.unfilledQuantity} units have no matching ${orderSide} order in the sampled pages.`
+            : null,
+        partial: firstPage.pages > pagesFetched,
+        pagesFetched,
+        pagesAvailable: firstPage.pages,
+      };
+    }
+
+    const results = [];
+    for (let start = 0; start < queue.length; start += 4) {
+      const batch = await Promise.all(queue.slice(start, start + 4).map(appraiseItem));
+      results.push(...batch);
+    }
+
+    const pricedItems = results.filter((item) => item.total !== null);
+    const hasIncompleteItems = pricedItems.length !== results.length;
+    return {
+      value: {
+        regionId,
+        side,
+        fetchedAt: new Date().toISOString(),
+        results,
+        total: hasIncompleteItems
+          ? null
+          : pricedItems.reduce((sum, item) => sum + item.total, 0),
+        pricedSubtotal: results.reduce((sum, item) => sum + item.matchedTotal, 0),
+        unpricedCount: results.filter((item) => item.unfilledQuantity > 0).length,
+      },
+      expiresAt: expiresAt.value,
+    };
+  });
+}
+
 async function getSystemRatting(name) {
   if (typeof name !== "string" || name.trim().length < 2 || name.trim().length > 100) {
     throw new Error("Enter a solar system name between 2 and 100 characters.");
@@ -245,6 +371,7 @@ async function getRattingBoard() {
 }
 
 module.exports = {
+  getMarketAppraisal,
   getMarketHistory,
   getMarketOrders,
   getRattingBoard,

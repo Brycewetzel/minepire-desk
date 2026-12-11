@@ -33,6 +33,9 @@
         <button class="nav-item" data-view="watchlist">
           <span>Market Browser</span>
         </button>
+        <button class="nav-item" data-view="appraisal">
+          <span>Inventory Appraiser</span>
+        </button>
         <button class="nav-item" data-view="alliance">
           <span>Pilot &amp; Alliance</span>
         </button>
@@ -170,6 +173,58 @@
             </div>
           </div>
           <div id="watchlist-list" class="table-scroll"></div>
+        </div>
+      </section>
+
+      <section class="view" id="appraisal">
+        <div class="panel">
+          <h2>Inventory appraisal</h2>
+          <p class="muted">
+            Paste an EVE inventory list. Prices come from public regional orders;
+            no character or wallet sign-in is used.
+          </p>
+          <form id="appraisal-form">
+            <label class="appraisal-paste-label" for="appraisal-input">Inventory</label>
+            <textarea id="appraisal-input" name="inventory" rows="8" maxlength="20000"
+              placeholder="Tritanium&#9;12,500&#10;Pyerite x 4,200&#10;500 x Mexallon" required></textarea>
+            <div class="market-form appraisal-options">
+              <label>
+                Trade region
+                <select name="regionId">
+                  <option value="10000002">The Forge (Jita)</option>
+                  <option value="10000043">Domain (Amarr)</option>
+                  <option value="10000032">Sinq Laison (Dodixie)</option>
+                  <option value="10000030">Heimatar (Rens)</option>
+                  <option value="10000042">Metropolis (Hek)</option>
+                </select>
+              </label>
+              <label>
+                Appraise as
+                <select name="side">
+                  <option value="sell">Sell inventory to buy orders</option>
+                  <option value="buy">Buy inventory from sell orders</option>
+                </select>
+              </label>
+              <button id="appraisal-submit" type="submit">Appraise inventory</button>
+            </div>
+          </form>
+          <p id="appraisal-status" class="feed-status" role="status" aria-live="polite">
+            Up to 20 different items per appraisal. Duplicate lines are combined.
+          </p>
+          <div id="appraisal-results"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Shopping list</h2>
+              <p class="muted">Saved locally. Copy the list to paste into EVE Multibuy.</p>
+            </div>
+            <div class="shopping-list-actions">
+              <button id="copy-shopping-list" class="secondary" type="button">Copy for Multibuy</button>
+              <button id="clear-shopping-list" class="secondary" type="button">Clear list</button>
+            </div>
+          </div>
+          <div id="shopping-list" class="table-scroll"></div>
         </div>
       </section>
 

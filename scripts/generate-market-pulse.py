@@ -109,6 +109,47 @@ def make_frame(frame_number):
     return image
 
 
+def make_inventory_frame(frame_number):
+    image = bytearray([0]) * (WIDTH * HEIGHT)
+    for y in range(28, 239):
+        for x in range(20, 540):
+            image[y * WIDTH + x] = 1
+
+    for y in range(63, 225, 40):
+        line(image, 34, y, 526, y, 2)
+
+    crate_positions = [
+        (60, 92, 82, 74),
+        (164, 67, 82, 99),
+        (268, 109, 82, 57),
+        (372, 82, 82, 84),
+    ]
+    for index, (x, y, width, height) in enumerate(crate_positions):
+        pulse = (frame_number + index * 6) % FRAME_COUNT
+        edge = 6 if pulse < 8 else 3
+        for offset in range(0, width - 8, 8):
+            line(image, x + offset, y, x + offset + 4, y, 4)
+        line(image, x, y, x, y + height, edge)
+        line(image, x + width, y, x + width, y + height, edge)
+        line(image, x, y + height, x + width, y + height, edge)
+        line(image, x, y, x + width, y, edge)
+        line(image, x + 12, y + 15, x + width - 12, y + 15, 2)
+        line(image, x + 12, y + height - 14, x + width - 12, y + height - 14, 2)
+        line(image, x + width // 2, y + 16, x + width // 2, y + height - 15, 2)
+        dot(image, x + width // 2, y + height // 2, 4, edge)
+
+    beam_x = 34 + (frame_number * 20) % 492
+    line(image, beam_x, 49, beam_x, 230, 3)
+    dot(image, beam_x, 49, 3, 6)
+    line(image, beam_x - 8, 51, beam_x + 8, 51, 6)
+
+    for index in range(32):
+        x = 70 + index * 13
+        bar_height = 12 + int((0.5 + 0.5 * math.sin(index * 0.46 + frame_number * 0.12)) * 30)
+        line(image, x, 246, x, 246 - bar_height, 3 if index < 23 else 4)
+    return image
+
+
 def encode_lzw(pixels):
     minimum_size = 3
     clear_code = 1 << minimum_size
@@ -163,7 +204,7 @@ def subblocks(data):
     return b"".join(chunks) + b"\x00"
 
 
-def create_gif(path):
+def create_gif(path, frame_renderer=make_frame):
     header = bytearray(b"GIF89a")
     header.extend(struct.pack("<HH", WIDTH, HEIGHT))
     header.extend((0xF2, 0, 0))
@@ -178,11 +219,13 @@ def create_gif(path):
         header.extend(struct.pack("<HHHH", 0, 0, WIDTH, HEIGHT))
         header.append(0)
         header.append(3)
-        header.extend(subblocks(encode_lzw(make_frame(frame_number))))
+        header.extend(subblocks(encode_lzw(frame_renderer(frame_number))))
     header.append(0x3B)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(header)
 
 
 if __name__ == "__main__":
-    create_gif(Path(__file__).resolve().parents[1] / "docs/assets/market-pulse.gif")
+    asset_path = Path(__file__).resolve().parents[1] / "docs/assets"
+    create_gif(asset_path / "market-pulse.gif")
+    create_gif(asset_path / "inventory-scanner.gif", make_inventory_frame)

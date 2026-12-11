@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
+const { app, BrowserWindow, clipboard, ipcMain, session, shell } = require("electron");
 const path = require("node:path");
 const { fileURLToPath } = require("node:url");
 const {
   getMarketHistory,
+  getMarketAppraisal,
   getMarketOrders,
   getRattingBoard,
   getSystemRatting,
@@ -17,7 +18,7 @@ function isTrustedRenderer(frame) {
   }
 }
 
-function registerEsiHandler(channel, handler) {
+function registerTrustedHandler(channel, handler) {
   ipcMain.handle(channel, (event, ...args) => {
     if (!isTrustedRenderer(event.senderFrame)) {
       throw new Error("This request is not allowed from this page.");
@@ -26,10 +27,19 @@ function registerEsiHandler(channel, handler) {
   });
 }
 
-registerEsiHandler("esi:market", (name, regionId) => getMarketOrders(name, regionId));
-registerEsiHandler("esi:market-history", (typeId, regionId) => getMarketHistory(typeId, regionId));
-registerEsiHandler("esi:ratting-board", () => getRattingBoard());
-registerEsiHandler("esi:system-ratting", (name) => getSystemRatting(name));
+registerTrustedHandler("esi:market", (name, regionId) => getMarketOrders(name, regionId));
+registerTrustedHandler("esi:market-history", (typeId, regionId) => getMarketHistory(typeId, regionId));
+registerTrustedHandler("esi:market-appraisal", (items, regionId, side) =>
+  getMarketAppraisal(items, regionId, side));
+registerTrustedHandler("esi:ratting-board", () => getRattingBoard());
+registerTrustedHandler("esi:system-ratting", (name) => getSystemRatting(name));
+registerTrustedHandler("clipboard:multibuy", (text) => {
+  if (typeof text !== "string" || text.length > 20000 || text.includes("\0")) {
+    throw new Error("The shopping list is invalid or too large to copy.");
+  }
+  clipboard.writeText(text);
+  return true;
+});
 
 function createWindow() {
   const window = new BrowserWindow({

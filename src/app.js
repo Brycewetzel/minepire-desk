@@ -3,6 +3,7 @@ const views = {
   sessions: "My Ratting Sessions",
   buyback: "Buyback Calculator",
   watchlist: "Market Browser",
+  appraisal: "Inventory Appraiser",
   alliance: "Pilot & Alliance",
   activation: "Lifetime Access",
 };
@@ -18,6 +19,7 @@ const MAX_SAVED_SESSIONS = 500;
 let rattingRequestId = 0;
 let marketRequestId = 0;
 let marketHistoryRequestId = 0;
+let appraisalRequestId = 0;
 
 function readLocal(key, fallback) {
   try {
@@ -192,6 +194,209 @@ document.querySelector("#market-form").addEventListener("submit", async (event) 
   event.preventDefault();
   const data = new FormData(event.currentTarget);
   await loadMarketItem(String(data.get("item")), Number(data.get("regionId")));
+});
+
+document.querySelector("#appraisal-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const data = new FormData(form);
+  let items;
+  try {
+    items = MinepireCalculations.parseInventoryText(String(data.get("inventory")));
+  } catch (error) {
+    document.querySelector("#appraisal-status").textContent = error.message;
+    document.querySelector("#appraisal-results").replaceChildren();
+    return;
+  }
+
+  const requestId = ++appraisalRequestId;
+  const submit = document.querySelector("#appraisal-submit");
+  const status = document.querySelector("#appraisal-status");
+  submit.disabled = true;
+  status.textContent = `Pricing ${items.length} distinct items against recent EVE orders…`;
+  try {
+    const appraisal = await window.minepireDesk.getMarketAppraisal(
+      items,
+      Number(data.get("regionId")),
+      String(data.get("side")),
+    );
+    if (requestId !== appraisalRequestId) return;
+    renderAppraisal(appraisal);
+    const partialCount = appraisal.results.filter((item) => item.partial).length;
+    const partialMessage = partialCount
+      ? ` ${partialCount} item(s) were sampled across only the first five order pages.`
+      : "";
+    status.textContent = appraisal.unpricedCount
+      ? `${appraisal.unpricedCount} item(s) were not fully matched to observed orders. Check the rows below.${partialMessage}`
+      : `Appraised ${appraisal.results.length} items in ${regionNames[appraisal.regionId]}.${partialMessage}`;
+  } catch (error) {
+    if (requestId === appraisalRequestId) status.textContent = error.message;
+  } finally {
+    if (requestId === appraisalRequestId) submit.disabled = false;
+  }
+});
+
+function renderAppraisal(appraisal) {
+  const resultElement = document.querySelector("#appraisal-results");
+  const total = appraisal.total === null
+    ? `${formatIsk(appraisal.pricedSubtotal)} ISK priced subtotal`
+    : `${formatIsk(appraisal.total)} ISK estimated total`;
+  resultElement.innerHTML = `
+    <div class="appraisal-total">
+      <div>
+        <span>${appraisal.side === "buy" ? "Estimated cost to buy" : "Estimated proceeds to sell"}</span>
+        <strong>${total}</strong>
+      </div>
+      <span class="muted">${escapeHtml(regionNames[appraisal.regionId])} · ${formatTimestamp(appraisal.fetchedAt)}</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr><th>Item</th><th>Quantity</th><th>Unit price</th><th>Estimated value</th><th>Order coverage</th></tr></thead>
+        <tbody>
+          ${appraisal.results.map((item) => {
+            const warnings = [
+              item.error,
+              item.partial ? `Partial: ${item.pagesFetched}/${item.pagesAvailable} pages` : null,
+            ].filter(Boolean).map(escapeHtml).join(" · ");
+            return `
+              <tr>
+                <td>${escapeHtml(item.name)}</td>
+                <td>${formatIsk(item.quantity)}</td>
+                <td>${item.unitPrice === null ? "—" : `${formatPrice(item.unitPrice)} ISK`}</td>
+                <td>${item.matchedQuantity > 0 ? `${formatIsk(item.matchedTotal)} ISK matched` : "Unpriced"}</td>
+                <td>${formatIsk(item.matchedQuantity)} / ${formatIsk(item.quantity)} matched${warnings ? ` · ${warnings}` : ""}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table>
+    </div>
+    <div class="appraisal-actions">
+      <span class="muted">Estimates use observed orders; available volume, fees, and slippage may change actual results.</span>
+      <button id="save-shopping-list" class="secondary" type="button">Add items to shopping list</button>
+    </div>
+  `;
+  document.querySelector("#save-shopping-list").addEventListener("click", () => {
+    addAppraisalToShoppingList(appraisal);
+  });
+}
+
+function readShoppingList() {
+  const stored = readLocal("shopping-list", []);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((item) =>
+    item
+    && Number.isSafeInteger(item.typeId)
+    && item.typeId > 0
+    && typeof item.name === "string"
+    && Number.isSafeInteger(item.quantity)
+    && item.quantity > 0
+    && Number.isSafeInteger(item.regionId)
+    && Object.hasOwn(regionNames, item.regionId),
+  ).slice(0, 100);
+}
+
+function addAppraisalToShoppingList(appraisal) {
+  try {
+    const list = readShoppingList();
+    for (const result of appraisal.results) {
+      if (result.typeId === null) continue;
+      const current = list.find((item) =>
+        item.typeId === result.typeId && item.regionId === appraisal.regionId,
+      );
+      if (current) {
+        const quantity = current.quantity + result.quantity;
+        if (!Number.isSafeInteger(quantity)) {
+          throw new Error(`${result.name} quantity exceeds the safe limit.`);
+        }
+        current.quantity = quantity;
+      } else {
+        if (list.length >= 100) {
+          throw new Error("The shopping list is limited to 100 item and region pairs.");
+        }
+        list.push({
+          typeId: result.typeId,
+          name: result.name,
+          quantity: result.quantity,
+          regionId: appraisal.regionId,
+        });
+      }
+    }
+    writeLocal("shopping-list", list);
+    renderShoppingList();
+    document.querySelector("#appraisal-status").textContent =
+      "Resolved items added to your local shopping list.";
+  } catch (error) {
+    document.querySelector("#appraisal-status").textContent =
+      error.message || "Could not save your shopping list on this device.";
+  }
+}
+
+function renderShoppingList() {
+  const container = document.querySelector("#shopping-list");
+  const list = readShoppingList();
+  document.querySelector("#copy-shopping-list").disabled = list.length === 0;
+  document.querySelector("#clear-shopping-list").disabled = list.length === 0;
+  if (!list.length) {
+    container.innerHTML = '<p class="muted">Your local shopping list is empty.</p>';
+    return;
+  }
+  container.innerHTML = `
+    <table>
+      <thead><tr><th>Item</th><th>Quantity</th><th>Region</th><th></th></tr></thead>
+      <tbody>
+        ${list.map((item, index) => `
+          <tr>
+            <td>${escapeHtml(item.name)}</td>
+            <td>${formatIsk(item.quantity)}</td>
+            <td>${escapeHtml(regionNames[item.regionId])}</td>
+            <td><button class="small-button secondary" type="button" data-shopping-remove="${index}">Remove</button></td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+document.querySelector("#shopping-list").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-shopping-remove]");
+  if (!button) return;
+  const index = Number(button.dataset.shoppingRemove);
+  try {
+    const list = readShoppingList();
+    if (!Number.isInteger(index) || index < 0 || index >= list.length) return;
+    list.splice(index, 1);
+    writeLocal("shopping-list", list);
+    renderShoppingList();
+  } catch {
+    document.querySelector("#appraisal-status").textContent =
+      "Could not update the shopping list on this device.";
+  }
+});
+
+document.querySelector("#clear-shopping-list").addEventListener("click", () => {
+  try {
+    writeLocal("shopping-list", []);
+    renderShoppingList();
+    document.querySelector("#appraisal-status").textContent = "Shopping list cleared.";
+  } catch {
+    document.querySelector("#appraisal-status").textContent =
+      "Could not clear the shopping list on this device.";
+  }
+});
+
+document.querySelector("#copy-shopping-list").addEventListener("click", async () => {
+  const list = readShoppingList();
+  if (!list.length) return;
+  const multibuyText = list.map((item) => `${item.name}\t${item.quantity}`).join("\n");
+  try {
+    await window.minepireDesk.copyMultibuy(multibuyText);
+    document.querySelector("#appraisal-status").textContent =
+      "Shopping list copied. Paste it into EVE Multibuy.";
+  } catch (error) {
+    document.querySelector("#appraisal-status").textContent =
+      error.message || "Could not copy the shopping list.";
+  }
 });
 
 async function loadMarketItem(name, regionId, saveToWatchlist = false) {
@@ -459,4 +664,5 @@ function escapeHtml(value) {
 
 renderSessions();
 renderWatchlist();
+renderShoppingList();
 loadRattingBoard();

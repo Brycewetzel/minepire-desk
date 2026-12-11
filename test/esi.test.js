@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { getMarketHistory, getMarketOrders } = require("../src/esi");
+const { getMarketAppraisal, getMarketHistory, getMarketOrders } = require("../src/esi");
 
 function jsonResponse(data, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -136,4 +136,75 @@ test("rejects invalid item IDs before requesting market history", async () => {
     getMarketHistory(0, 10000002),
     /valid EVE item/,
   );
+});
+
+test("appraises a multi-item paste from the selected side of a region", async (t) => {
+  const originalFetch = global.fetch;
+  const calls = [];
+  global.fetch = async (url, options = {}) => {
+    const parsedUrl = new URL(url);
+    calls.push({ url: parsedUrl, options });
+    if (parsedUrl.pathname.endsWith("/universe/ids/")) {
+      return jsonResponse({
+        inventory_types: [
+          { id: 880005, name: "Minepire Appraisal Tritanium" },
+          { id: 880006, name: "Minepire Appraisal Pyerite" },
+        ],
+      });
+    }
+
+    const typeId = Number(parsedUrl.searchParams.get("type_id"));
+    return jsonResponse([
+      { is_buy_order: false, price: typeId === 880005 ? 4 : 12, volume_remain: 100 },
+      { is_buy_order: true, price: typeId === 880005 ? 3 : 10, volume_remain: 100 },
+    ], { "X-Pages": "1" });
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const result = await getMarketAppraisal([
+    { name: "Minepire Appraisal Tritanium", quantity: 100 },
+    { name: "Minepire Appraisal Pyerite", quantity: 20 },
+  ], 10000030, "sell");
+
+  assert.equal(calls.filter(({ url }) => url.pathname.endsWith("/universe/ids/")).length, 1);
+  assert.equal(result.regionId, 10000030);
+  assert.equal(result.total, 500);
+  assert.equal(result.unpricedCount, 0);
+  assert.equal(result.results[0].unitPrice, 3);
+  assert.equal(result.results[1].total, 200);
+});
+
+test("rejects invalid market appraisal inputs before requesting ESI", async () => {
+  await assert.rejects(
+    getMarketAppraisal([{ name: "Tritanium", quantity: -2 }], 10000002, "sell"),
+    /positive whole-number quantity/,
+  );
+  await assert.rejects(
+    getMarketAppraisal([{ name: "Tritanium", quantity: 2 }], 10000002, "mid"),
+    /Choose whether you are buying/,
+  );
+});
+
+test("reports items missing from EVE's inventory catalog without inventing a price", async (t) => {
+  const originalFetch = global.fetch;
+  let marketRequests = 0;
+  global.fetch = async (url) => {
+    if (url.includes("/universe/ids/")) {
+      return jsonResponse({ inventory_types: [] });
+    }
+    marketRequests += 1;
+    return jsonResponse([]);
+  };
+  t.after(() => { global.fetch = originalFetch; });
+
+  const appraisal = await getMarketAppraisal([
+    { name: "Minepire Nonexistent Item Test", quantity: 12 },
+  ], 10000002, "sell");
+
+  assert.equal(appraisal.total, null);
+  assert.equal(appraisal.unpricedCount, 1);
+  assert.equal(appraisal.results[0].matchedQuantity, 0);
+  assert.equal(appraisal.results[0].unfilledQuantity, 12);
+  assert.equal(appraisal.results[0].error, "No exact EVE item match.");
+  assert.equal(marketRequests, 0);
 });

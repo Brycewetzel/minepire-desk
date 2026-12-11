@@ -1,7 +1,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  calculateMarketOrderEstimate,
   calculatePayout,
+  parseInventoryText,
   summarizeMarketHistory,
   summarizeMarketOrders,
 } = require("../src/calculations");
@@ -12,6 +14,36 @@ test("calculates an exact buyback payout", () => {
 
 test("applies payout percentage", () => {
   assert.equal(calculatePayout(100, 1000, 90), 90000);
+});
+
+test("parses EVE inventory lines and combines duplicate item names", () => {
+  assert.deepEqual(
+    parseInventoryText("Tritanium\t1,200\nPyerite x 50\n25 x Mexallon\ntritanium 300"),
+    [
+      { name: "Tritanium", quantity: 1500 },
+      { name: "Pyerite", quantity: 50 },
+      { name: "Mexallon", quantity: 25 },
+    ],
+  );
+});
+
+test("rejects malformed or unsafe inventory lines with line numbers", () => {
+  assert.throws(
+    () => parseInventoryText("Tritanium 10\nBroken line"),
+    /Could not read line 2/,
+  );
+  assert.throws(
+    () => parseInventoryText("Tritanium 0"),
+    /Could not read line 1/,
+  );
+});
+
+test("limits the paste size and number of distinct appraisal items", () => {
+  assert.throws(() => parseInventoryText("x".repeat(20001)), /too large/);
+  assert.throws(
+    () => parseInventoryText("Tritanium 1\nPyerite 2", 1),
+    /up to 1 different items/,
+  );
 });
 
 test("rejects invalid payout percentages", () => {
@@ -38,6 +70,42 @@ test("reports missing sides when a market has no active orders", () => {
   assert.equal(summary.highestBuy, null);
   assert.equal(summary.sellOrderCount, 0);
   assert.equal(summary.buyOrderCount, 0);
+});
+
+test("estimates executed volume across best priced orders", () => {
+  const orders = [
+    { is_buy_order: false, price: 20, volume_remain: 100 },
+    { is_buy_order: false, price: 10, volume_remain: 40 },
+    { is_buy_order: true, price: 15, volume_remain: 30 },
+    { is_buy_order: true, price: 18, volume_remain: 50 },
+  ];
+
+  assert.deepEqual(calculateMarketOrderEstimate(orders, 60, "buy"), {
+    matchedQuantity: 60,
+    unfilledQuantity: 0,
+    matchedTotal: 800,
+    averagePrice: 800 / 60,
+    total: 800,
+  });
+  assert.deepEqual(calculateMarketOrderEstimate(orders, 60, "sell"), {
+    matchedQuantity: 60,
+    unfilledQuantity: 0,
+    matchedTotal: 1050,
+    averagePrice: 17.5,
+    total: 1050,
+  });
+});
+
+test("does not imply a full quote when order volume cannot cover the inventory", () => {
+  assert.deepEqual(calculateMarketOrderEstimate([
+    { is_buy_order: true, price: 15, volume_remain: 3 },
+  ], 5, "sell"), {
+    matchedQuantity: 3,
+    unfilledQuantity: 2,
+    matchedTotal: 45,
+    averagePrice: 15,
+    total: null,
+  });
 });
 
 test("keeps the latest 30 valid history points in chronological order", () => {
