@@ -21,7 +21,13 @@
       </div>
 
       <nav aria-label="Application views">
-        <button class="nav-item active" data-view="ratting">
+        <button class="nav-item active" data-view="dashboard">
+          <span>Operations Dashboard</span>
+        </button>
+        <button class="nav-item" data-view="pi-planner">
+          <span>Planetary Planner</span>
+        </button>
+        <button class="nav-item" data-view="ratting">
           <span>Ratting Activity</span>
         </button>
         <button class="nav-item" data-view="navigation">
@@ -60,12 +66,189 @@
       <header class="topbar">
         <div>
           <p class="eyebrow">Minepire operations</p>
-          <h1 id="view-title">Ratting Activity</h1>
+          <h1 id="view-title">Operations Dashboard</h1>
         </div>
         <div class="live-indicator"><span></span> Public EVE data · No sign-in</div>
       </header>
 
-      <section class="view active" id="ratting">
+      <section class="view active" id="dashboard">
+        <div class="panel dashboard-intro">
+          <div>
+            <p class="eyebrow">Local overview</p>
+            <h2>One console. Your next operation.</h2>
+            <p class="muted">
+              A snapshot of Minepire Desk tools and data stored on this device.
+              No pilots or corporations are connected.
+            </p>
+          </div>
+          <span class="dashboard-badge">NO EVE LOGIN</span>
+        </div>
+        <div class="dashboard-metrics">
+          <article class="metric-card">
+            <span>Saved ratting sessions</span>
+            <strong id="dashboard-session-count">0</strong>
+            <small>Stored locally on this device</small>
+          </article>
+          <article class="metric-card">
+            <span>Market watchlist</span>
+            <strong id="dashboard-watchlist-count">0</strong>
+            <small>Saved item and region pairs</small>
+          </article>
+          <article class="metric-card">
+            <span>PI plans</span>
+            <strong id="dashboard-pi-count">0</strong>
+            <small>Local plans · official SDE recipes</small>
+          </article>
+          <article class="metric-card">
+            <span>Pilots connected</span>
+            <strong>0</strong>
+            <small>EVE SSO not implemented</small>
+          </article>
+        </div>
+        <div class="dashboard-grid">
+          <article class="panel dashboard-quicklinks">
+            <div class="panel-heading">
+              <div>
+                <h2>Tools</h2>
+                <p class="muted">Open a tool or continue planning.</p>
+              </div>
+            </div>
+            <div class="dashboard-tool-grid">
+              <button class="dashboard-tool" type="button" data-open-view="pi-planner">
+                <strong>Planetary industry planner</strong>
+                <span>Build recipe-backed production plans and hauling estimates.</span>
+              </button>
+              <button class="dashboard-tool" type="button" data-open-view="navigation">
+                <strong>Star map &amp; intel</strong>
+                <span>Plot a public route and compare a pasted Local scan.</span>
+              </button>
+              <button class="dashboard-tool" type="button" data-open-view="watchlist">
+                <strong>Market browser</strong>
+                <span>Inspect public regional orders and price history.</span>
+              </button>
+              <button class="dashboard-tool" type="button" data-open-view="ratting">
+                <strong>Ratting activity</strong>
+                <span>Review periodically updated public system activity.</span>
+              </button>
+            </div>
+          </article>
+          <article class="panel">
+            <h2>Recent local activity</h2>
+            <div id="dashboard-recent-activity" class="dashboard-activity"></div>
+          </article>
+        </div>
+        <p class="muted dashboard-disclaimer">
+          Dashboard counts describe this local app only. Public ESI data is
+          fetched when a tool is used; nothing here represents a pilot or
+          corporation account.
+        </p>
+      </section>
+
+      <section class="view" id="pi-planner">
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Planetary industry plan</h2>
+              <p class="muted">
+                Product recipes and facility base prices come from CCP's
+                official SDE. Extraction yields, planet choice, setup extras,
+                and market share are user assumptions—not account data.
+              </p>
+            </div>
+            <span id="pi-sde-version" class="sde-version">SDE not loaded</span>
+          </div>
+          <p id="pi-catalog-status" class="feed-status" role="status" aria-live="polite">
+            Load the official PI recipe catalog when opening this planner.
+          </p>
+          <form id="pi-form">
+            <div class="pi-plan-grid">
+              <label>Plan name
+                <input name="planName" maxlength="80" placeholder="e.g. Coolant supply" required />
+              </label>
+              <label>Factory hub (system / planet)
+                <input name="hub" maxlength="100" placeholder="e.g. Jita / Jita IV" required />
+              </label>
+              <label>Product to manufacture
+                <select name="targetTypeId" id="pi-target" required></select>
+              </label>
+              <label>Factory planet class
+                <select name="factoryPlanetType" required>
+                  <option>Barren</option>
+                  <option>Gas</option>
+                  <option>Ice</option>
+                  <option>Lava</option>
+                  <option>Oceanic</option>
+                  <option>Plasma</option>
+                  <option>Storm</option>
+                  <option>Temperate</option>
+                </select>
+              </label>
+              <label>Target units per day
+                <input name="targetUnitsPerDay" type="number" min="1" max="1000000000" step="1" value="100" required />
+              </label>
+              <label>Pilots available · one per line
+                <textarea name="pilots" id="pi-pilots" rows="3" maxlength="2000" placeholder="Pilot One&#10;Pilot Two" required></textarea>
+              </label>
+              <label>Maximum colonies per pilot
+                <input name="maxColoniesPerPilot" type="number" min="1" max="6" step="1" value="6" required />
+              </label>
+              <label>Processors per factory colony
+                <input name="processorsPerFactoryColony" type="number" min="1" max="100" step="1" value="10" required />
+              </label>
+              <label>Hauler cargo capacity (m³)
+                <input name="haulingCapacityM3" type="number" min="1" step="any" value="50000" required />
+              </label>
+              <label>Market region
+                <select name="regionId">
+                  <option value="10000002">The Forge (Jita)</option>
+                  <option value="10000043">Domain (Amarr)</option>
+                  <option value="10000032">Sinq Laison (Dodixie)</option>
+                  <option value="10000030">Heimatar (Rens)</option>
+                  <option value="10000042">Metropolis (Hek)</option>
+                </select>
+              </label>
+              <label>Maximum share of average daily market volume (%)
+                <input name="marketCapPercent" type="number" min="0" max="100" step="1" value="10" required />
+              </label>
+              <label>Additional one-time setup capital (ISK)
+                <input name="additionalSetupCapital" type="number" min="0" step="any" value="0" required />
+              </label>
+              <label>Other daily costs (ISK)
+                <input name="dailyOperatingCosts" type="number" min="0" step="any" value="0" required />
+              </label>
+            </div>
+            <div class="pi-colonies-heading">
+              <div>
+                <h3>Extraction colonies</h3>
+                <p class="muted">Enter a first-cycle yield from your in-game extractor program for each P0 resource.</p>
+              </div>
+              <button id="add-pi-colony" class="secondary" type="button">Add colony</button>
+            </div>
+            <datalist id="pi-pilot-options"></datalist>
+            <div id="pi-colonies" class="pi-colonies"></div>
+            <div class="pi-form-actions">
+              <button id="calculate-pi" type="submit">Calculate production plan</button>
+              <button id="save-pi-plan" class="secondary" type="button">Save plan locally</button>
+              <button id="copy-pi-checklist" class="secondary" type="button" disabled>Copy in-game checklist</button>
+            </div>
+          </form>
+          <p id="pi-status" class="feed-status" role="status" aria-live="polite">
+            Recipe calculations use current SDE schematics. Public market coverage and modeled costs are estimates.
+          </p>
+          <div id="pi-results"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Saved local plans</h2>
+              <p class="muted">Stored on this device only. No pilots are linked to these names.</p>
+            </div>
+          </div>
+          <div id="pi-saved-plans" class="saved-pi-plans"></div>
+        </div>
+      </section>
+
+      <section class="view" id="ratting">
         <form id="system-form" class="toolbar inline-form">
           <label>
             Look up a solar system
@@ -334,6 +517,7 @@
     </main>
 
     <script src="./calculations.js"></script>
+    <script src="./pi-calculations.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

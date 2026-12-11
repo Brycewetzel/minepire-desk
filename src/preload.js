@@ -9,7 +9,10 @@ contextBridge.exposeInMainWorld("minepireDesk", {
     ipcRenderer.invoke("esi:market-history", typeId, regionId),
   getNavigationRoute: (origin, destination) =>
     ipcRenderer.invoke("esi:navigation-route", origin, destination),
+  getPlanetaryCatalog: () => ipcRenderer.invoke("sde:planetary-catalog"),
   getRattingBoard: () => ipcRenderer.invoke("esi:ratting-board"),
   getSystemRatting: (name) => ipcRenderer.invoke("esi:system-ratting", name),
+  getUniverseTypeDetails: (typeIds) =>
+    ipcRenderer.invoke("esi:universe-type-details", typeIds),
   copyMultibuy: (text) => ipcRenderer.invoke("clipboard:multibuy", text),
 });

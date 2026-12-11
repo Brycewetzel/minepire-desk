@@ -1,4 +1,6 @@
 const views = {
+  dashboard: "Operations Dashboard",
+  "pi-planner": "Planetary Industry Planner",
   ratting: "Ratting Activity",
   navigation: "Star Map & Intel",
   sessions: "My Ratting Sessions",
@@ -22,6 +24,11 @@ let marketRequestId = 0;
 let marketHistoryRequestId = 0;
 let appraisalRequestId = 0;
 let navigationRequestId = 0;
+let piCatalog = null;
+let piCatalogPromise = null;
+let piChecklist = "";
+let currentPiPlanId = null;
+let piCalculationRequestId = 0;
 
 function readLocal(key, fallback) {
   try {
@@ -35,14 +42,608 @@ function writeLocal(key, value) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 
+function activateView(viewId) {
+  document.querySelectorAll(".nav-item").forEach((item) => {
+    item.classList.toggle("active", item.dataset.view === viewId);
+  });
+  document.querySelectorAll(".view").forEach((view) => {
+    view.classList.toggle("active", view.id === viewId);
+  });
+  document.querySelector("#view-title").textContent = views[viewId];
+  if (viewId === "dashboard") renderDashboard();
+  if (viewId === "pi-planner") loadPiCatalog().catch(() => {});
+}
+
 document.querySelectorAll(".nav-item").forEach((button) => {
   button.addEventListener("click", () => {
-    document.querySelectorAll(".nav-item").forEach((item) => item.classList.remove("active"));
-    document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
-    button.classList.add("active");
-    document.querySelector(`#${button.dataset.view}`).classList.add("active");
-    document.querySelector("#view-title").textContent = views[button.dataset.view];
+    activateView(button.dataset.view);
   });
+});
+
+document.querySelectorAll("[data-open-view]").forEach((button) => {
+  button.addEventListener("click", () => activateView(button.dataset.openView));
+});
+
+function renderDashboard() {
+  const sessions = readSessions();
+  const watchlist = readWatchlist();
+  const plans = readSavedPiPlans();
+  document.querySelector("#dashboard-session-count").textContent = formatIsk(sessions.length);
+  document.querySelector("#dashboard-watchlist-count").textContent = formatIsk(watchlist.length);
+  document.querySelector("#dashboard-pi-count").textContent = formatIsk(plans.length);
+  const activity = document.querySelector("#dashboard-recent-activity");
+  const recent = [
+    ...sessions.slice(0, 3).map((session) => ({
+      label: `${session.system} · ratting session`,
+      detail: `${formatIsk(session.bounty)} ISK · ${session.minutes} min`,
+      view: "sessions",
+    })),
+    ...plans.slice(0, 2).map((plan) => ({
+      label: plan.name,
+      detail: `PI plan · ${plan.hub || "Hub not set"}`,
+      view: "pi-planner",
+    })),
+  ].slice(0, 5);
+  activity.innerHTML = recent.length
+    ? recent.map((entry) => `
+      <button class="dashboard-activity-row" type="button" data-open-view="${entry.view}">
+        <strong>${escapeHtml(entry.label)}</strong><span>${escapeHtml(entry.detail)}</span>
+      </button>
+    `).join("")
+    : '<p class="muted">No saved local activity yet. Start a session or create a PI plan.</p>';
+  activity.querySelectorAll("[data-open-view]").forEach((button) => {
+    button.addEventListener("click", () => activateView(button.dataset.openView));
+  });
+}
+
+function parsePilotList(text) {
+  return MinepireCalculations.parsePilotNames(text, 20);
+}
+
+async function loadPiCatalog() {
+  const status = document.querySelector("#pi-catalog-status");
+  if (piCatalog) return;
+  if (piCatalogPromise) return piCatalogPromise;
+
+  status.textContent = "Loading current PI schematics from CCP's official SDE…";
+  piCatalogPromise = window.minepireDesk.getPlanetaryCatalog()
+    .then((catalog) => {
+      if (
+        !catalog
+        || !Array.isArray(catalog.recipes)
+        || !Array.isArray(catalog.items)
+        || !Array.isArray(catalog.rawMaterials)
+      ) {
+        throw new Error("The official PI recipe catalog has an unsupported format.");
+      }
+      piCatalog = catalog;
+      const targetSelect = document.querySelector("#pi-target");
+      const products = [...new Set(catalog.recipes.flatMap((recipe) =>
+        recipe.outputs.map((output) => JSON.stringify(output)),
+      ))]
+        .map((value) => JSON.parse(value))
+        .filter((output) => catalog.items.some((item) => item.typeId === output.typeId))
+        .sort((left, right) => left.name.localeCompare(right.name));
+      targetSelect.innerHTML = products.map((product) => `
+        <option value="${product.typeId}">${escapeHtml(product.name)}</option>
+      `).join("");
+      document.querySelector("#pi-sde-version").textContent =
+        `CCP SDE ${catalog.release} · Build ${catalog.buildNumber}`;
+      status.textContent =
+        `Loaded ${catalog.recipes.length} PI schematics from CCP's official SDE, release ${catalog.release}.`;
+      if (!document.querySelector("#pi-pilots").value.trim()) {
+        document.querySelector("#pi-pilots").value = "Pilot 1";
+      }
+      renderPiColonies([createEmptyPiColony("Pilot 1")]);
+      renderSavedPiPlans();
+      return catalog;
+    })
+    .catch((error) => {
+      status.textContent = error.message || "Could not load the official EVE PI recipe catalog.";
+      throw error;
+    })
+    .finally(() => {
+      piCatalogPromise = null;
+    });
+  return piCatalogPromise;
+}
+
+function createEmptyPiColony(pilot = "") {
+  return {
+    pilot,
+    system: "",
+    planet: "",
+    typeId: piCatalog?.rawMaterials[0]?.typeId ?? "",
+    firstCycleYield: "",
+    cycleTimeMinutes: 60,
+    programHours: 24,
+    storageCapacityM3: 10000,
+    setupCapital: 0,
+  };
+}
+
+function renderPiColonies(colonies) {
+  const container = document.querySelector("#pi-colonies");
+  const pilots = document.querySelector("#pi-pilots").value
+    .split(/\r?\n/)
+    .map((pilot) => pilot.trim())
+    .filter(Boolean);
+  document.querySelector("#pi-pilot-options").innerHTML = pilots.map((pilot) =>
+    `<option value="${escapeHtml(pilot)}"></option>`,
+  ).join("");
+  container.innerHTML = colonies.map((colony, index) => `
+    <article class="pi-colony-card">
+      <div class="pi-colony-title">
+        <strong>Extraction colony ${index + 1}</strong>
+        <button class="small-button secondary" type="button" data-remove-pi-colony="${index}">Remove</button>
+      </div>
+      <div class="pi-colony-grid">
+        <label>Pilot label
+          <input data-pi-field="pilot" list="pi-pilot-options" value="${escapeHtml(colony.pilot ?? "")}" maxlength="100" required />
+        </label>
+        <label>Solar system
+          <input data-pi-field="system" value="${escapeHtml(colony.system ?? "")}" maxlength="100" placeholder="e.g. Jita" required />
+        </label>
+        <label>Planet
+          <input data-pi-field="planet" value="${escapeHtml(colony.planet ?? "")}" maxlength="100" placeholder="e.g. Jita IV" required />
+        </label>
+        <label>Extracted P0 resource
+          <select data-pi-field="typeId" required>
+            ${piCatalog.rawMaterials.map((item) => `
+              <option value="${item.typeId}" ${Number(colony.typeId) === item.typeId ? "selected" : ""}>${escapeHtml(item.name)}</option>
+            `).join("")}
+          </select>
+        </label>
+        <label>First-cycle yield · units
+          <input data-pi-field="firstCycleYield" type="number" min="1" max="1000000000" step="1" value="${escapeHtml(colony.firstCycleYield ?? "")}" placeholder="From in-game survey" required />
+        </label>
+        <label>Extractor cycle · minutes
+          <select data-pi-field="cycleTimeMinutes">
+            ${[5, 15, 30, 60, 120, 240, 360, 720, 1440].map((minutes) => `
+              <option value="${minutes}" ${Number(colony.cycleTimeMinutes) === minutes ? "selected" : ""}>${minutes}</option>
+            `).join("")}
+          </select>
+        </label>
+        <label>Program duration · hours
+          <input data-pi-field="programHours" type="number" min="1" max="168" step="1" value="${escapeHtml(colony.programHours ?? 24)}" required />
+        </label>
+        <label>Storage capacity · m³
+          <input data-pi-field="storageCapacityM3" type="number" min="1" step="any" value="${escapeHtml(colony.storageCapacityM3 ?? 10000)}" required />
+        </label>
+        <label>Other setup capital · ISK
+          <input data-pi-field="setupCapital" type="number" min="0" step="any" value="${escapeHtml(colony.setupCapital ?? 0)}" required />
+        </label>
+      </div>
+    </article>
+  `).join("");
+}
+
+document.querySelector("#pi-pilots").addEventListener("input", () => {
+  if (piCatalog) {
+    const colonies = [...document.querySelectorAll(".pi-colony-card")].map(readPiColony);
+    try {
+      renderPiColonies(colonies);
+    } catch (error) {
+      document.querySelector("#pi-status").textContent = error.message;
+    }
+  }
+});
+
+document.querySelector("#add-pi-colony").addEventListener("click", () => {
+  if (!piCatalog) return;
+  const colonies = [...document.querySelectorAll(".pi-colony-card")].map(readPiColony);
+  const pilots = parsePilotList(document.querySelector("#pi-pilots").value || "Pilot 1");
+  colonies.push(createEmptyPiColony(pilots[0] ?? ""));
+  renderPiColonies(colonies);
+});
+
+document.querySelector("#pi-colonies").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-remove-pi-colony]");
+  if (!button) return;
+  const colonies = [...document.querySelectorAll(".pi-colony-card")].map(readPiColony);
+  const index = Number(button.dataset.removePiColony);
+  if (!Number.isSafeInteger(index) || index < 0 || index >= colonies.length) return;
+  colonies.splice(index, 1);
+  renderPiColonies(colonies);
+});
+
+function readPiColony(element) {
+  const value = (field) => element.querySelector(`[data-pi-field="${field}"]`)?.value;
+  return {
+    pilot: value("pilot") ?? "",
+    system: value("system") ?? "",
+    planet: value("planet") ?? "",
+    typeId: Number(value("typeId")),
+    firstCycleYield: Number(value("firstCycleYield")),
+    cycleTimeMinutes: Number(value("cycleTimeMinutes")),
+    programHours: Number(value("programHours")),
+    storageCapacityM3: Number(value("storageCapacityM3")),
+    setupCapital: Number(value("setupCapital")),
+  };
+}
+
+function readPiPlan() {
+  const data = new FormData(document.querySelector("#pi-form"));
+  const pilots = parsePilotList(String(data.get("pilots")));
+  const name = String(data.get("planName")).trim();
+  const hub = String(data.get("hub")).trim();
+  if (name.length < 2 || hub.length < 2) {
+    throw new Error("Enter a plan name and factory hub system / planet.");
+  }
+  const plan = {
+    id: currentPiPlanId,
+    name,
+    hub,
+    pilots,
+    targetTypeId: Number(data.get("targetTypeId")),
+    factoryPlanetType: String(data.get("factoryPlanetType")),
+    targetUnitsPerDay: Number(data.get("targetUnitsPerDay")),
+    maxColoniesPerPilot: Number(data.get("maxColoniesPerPilot")),
+    processorsPerFactoryColony: Number(data.get("processorsPerFactoryColony")),
+    haulingCapacityM3: Number(data.get("haulingCapacityM3")),
+    regionId: Number(data.get("regionId")),
+    marketCapPercent: Number(data.get("marketCapPercent")),
+    additionalSetupCapital: Number(data.get("additionalSetupCapital")),
+    dailyOperatingCosts: Number(data.get("dailyOperatingCosts")),
+    colonies: [...document.querySelectorAll(".pi-colony-card")].map(readPiColony),
+  };
+  if (
+    !Number.isSafeInteger(plan.regionId)
+    || !Number.isFinite(plan.marketCapPercent)
+    || plan.marketCapPercent < 0
+    || plan.marketCapPercent > 100
+  ) {
+    throw new Error("Choose a supported market region and a market-volume cap from 0% to 100%.");
+  }
+  return plan;
+}
+
+function findPiChainTypeIds(targetTypeId) {
+  const recipesByOutput = new Map(
+    piCatalog.recipes.map((recipe) => [recipe.outputs[0].typeId, recipe]),
+  );
+  const ids = new Set();
+  const visited = new Set();
+  function visit(typeId) {
+    if (visited.has(typeId)) return;
+    visited.add(typeId);
+    ids.add(typeId);
+    const recipe = recipesByOutput.get(typeId);
+    if (!recipe) return;
+    for (const input of recipe.inputs) {
+      ids.add(input.typeId);
+      visit(input.typeId);
+    }
+  }
+  visit(Number(targetTypeId));
+  return [...ids];
+}
+
+async function getPiMarketEstimate(plan, production) {
+  const history = await window.minepireDesk.getMarketHistory(plan.targetTypeId, plan.regionId);
+  const points = history.points;
+  if (!points.length) {
+    return {
+      error: "No recent daily market-volume history is available for this product and region.",
+      daysOfHistory: 0,
+    };
+  }
+  const averageDailyVolume = points.reduce((sum, point) => sum + point.volume, 0) / points.length;
+  const allowedUnits = MinepirePiCalculations.calculateMarketCap(
+    production.targetProducedUnitsPerDay,
+    averageDailyVolume,
+    plan.marketCapPercent,
+  );
+  if (allowedUnits === 0) {
+    return {
+      averageDailyVolume,
+      daysOfHistory: points.length,
+      allowedUnits,
+      matchedUnits: 0,
+      matchedValue: 0,
+      totalValue: 0,
+      partial: false,
+      pagesFetched: 0,
+      pagesAvailable: 0,
+      fetchedAt: history.fetchedAt,
+    };
+  }
+
+  const product = piCatalog.items.find((item) => item.typeId === plan.targetTypeId);
+  const appraisal = await window.minepireDesk.getMarketAppraisal(
+    [{ name: product.name, quantity: allowedUnits }],
+    plan.regionId,
+    "sell",
+  );
+  const quote = appraisal.results[0];
+  return {
+    averageDailyVolume,
+    daysOfHistory: points.length,
+    allowedUnits,
+    matchedUnits: quote.matchedQuantity,
+    matchedValue: quote.matchedTotal,
+    totalValue: quote.total,
+    partial: quote.partial,
+    pagesFetched: quote.pagesFetched,
+    pagesAvailable: quote.pagesAvailable,
+    error: quote.error,
+    fetchedAt: appraisal.fetchedAt,
+  };
+}
+
+document.querySelector("#pi-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!piCatalog) {
+    document.querySelector("#pi-status").textContent = "Load the official PI recipe catalog before calculating.";
+    await loadPiCatalog().catch(() => {});
+    return;
+  }
+
+  const requestId = ++piCalculationRequestId;
+  const status = document.querySelector("#pi-status");
+  const submit = document.querySelector("#calculate-pi");
+  submit.disabled = true;
+  try {
+    const plan = readPiPlan();
+    status.textContent = "Calculating recipe batches and extractor programs…";
+    const typeIds = [...new Set([
+      ...findPiChainTypeIds(plan.targetTypeId),
+      ...plan.colonies.map((colony) => colony.typeId),
+    ])];
+    const typeDetails = await window.minepireDesk.getUniverseTypeDetails(typeIds);
+    const volumesByTypeId = Object.fromEntries(typeDetails.map((detail) => [
+      detail.typeId,
+      detail.volume,
+    ]));
+    const production = MinepirePiCalculations.calculatePiProduction(
+      plan,
+      piCatalog,
+      volumesByTypeId,
+    );
+    status.textContent = "Checking public market history and sampled buy orders…";
+    let market;
+    try {
+      market = await getPiMarketEstimate(plan, production);
+    } catch (error) {
+      market = { error: error.message || "Could not estimate public market demand." };
+    }
+    if (requestId !== piCalculationRequestId) return;
+    renderPiResults(plan, production, market);
+    status.textContent = market.error
+      ? `Production plan calculated. Market valuation unavailable: ${market.error}`
+      : `Plan calculated from SDE ${piCatalog.release}. Market volume sampled from ${market.daysOfHistory} daily history points.`;
+    piChecklist = buildPiChecklist(plan, production);
+    document.querySelector("#copy-pi-checklist").disabled = false;
+  } catch (error) {
+    if (requestId === piCalculationRequestId) {
+      status.textContent = error.message || "Could not calculate this PI plan.";
+      document.querySelector("#pi-results").replaceChildren();
+      piChecklist = "";
+      document.querySelector("#copy-pi-checklist").disabled = true;
+    }
+  } finally {
+    if (requestId === piCalculationRequestId) submit.disabled = false;
+  }
+});
+
+function renderPiResults(plan, production, market) {
+  const revenue = market.error ? null : market.totalValue;
+  const payback = revenue === null || production.setupCapital === null
+    ? null
+    : MinepirePiCalculations.calculatePaybackDays(
+      production.setupCapital,
+      revenue,
+      production.dailyOperatingCosts,
+    );
+  const region = regionNames[plan.regionId];
+  const marketValue = revenue === null
+    ? `${formatIsk(market.matchedValue ?? 0)} ISK matched only`
+    : `${formatIsk(revenue)} ISK gross / day`;
+  const targetPriceLabel = market.error
+    ? escapeHtml(market.error)
+    : `${formatIsk(market.allowedUnits)} of ${formatIsk(production.targetProducedUnitsPerDay)} units/day allowed at ${plan.marketCapPercent}% of average daily volume`;
+
+  document.querySelector("#pi-results").innerHTML = `
+    <section class="pi-results-section">
+      <div class="pi-result-summary">
+        <article><span>Target output</span><strong>${formatIsk(production.targetProducedUnitsPerDay)} / day</strong><small>${formatIsk(production.targetShortfallUnitsPerDay)} below requested target</small></article>
+        <article><span>Market-capped gross value</span><strong>${marketValue}</strong><small>${escapeHtml(targetPriceLabel)}</small></article>
+        <article><span>Setup capital</span><strong>${production.setupCapital === null ? "Incomplete" : `${formatIsk(production.setupCapital)} ISK`}</strong><small>${production.setupCapitalComplete ? "SDE base prices + user-entered costs" : `Known subtotal ${formatIsk(production.knownSetupCapital)} ISK · missing facility price`}</small></article>
+        <article><span>Payback</span><strong>${payback === null ? "Unavailable" : `${payback.toFixed(1)} days`}</strong><small>Gross value less entered daily costs; excludes unentered taxes and fees</small></article>
+      </div>
+      <div class="pi-result-meta">
+        <span>Factory hub: ${escapeHtml(plan.hub)} · ${escapeHtml(plan.factoryPlanetType)} planet</span>
+        <span>${production.totalColonies} total colonies · ${production.factoryColonyCount} factory colonies</span>
+        <span>${production.totalProcessors} processors · ${production.additionalPilotsNeeded} additional pilot(s) needed</span>
+        <span>Daily raw-input transport: ${production.transferLoadsPerDay === null ? "Volume data incomplete" : `${production.transferLoadsPerDay} hauler load(s)`}</span>
+        <span>Storage loads: ${production.storageVolumeUnknown ? "some volumes unavailable" : `${production.storageLoadsPerProgram} per extractor program`}</span>
+      </div>
+      <p class="muted pi-estimate-warning">
+        ${market.partial ? `Market book is partially sampled (${market.pagesFetched}/${market.pagesAvailable} pages). ` : ""}
+        ${production.rawSupplyShortfall ? "Extractor supply is insufficient for the requested production target. " : ""}
+        ${market.totalValue === null && !market.error ? "Only matched order volume is valued; unmatched units have no quote. " : ""}
+        Sales are capped using recent region-wide volume; price, taxes, and actual fill are not guaranteed. SDE recipe cycles are static; extractor yield depends on the in-game survey. Distances, launch taxes, links, skills, ECU placement, storage routing, and structure bonuses are not simulated.
+      </p>
+      <h3>Extraction colonies</h3>
+      <div class="table-scroll">
+        <table><thead><tr><th>Pilot</th><th>System / planet</th><th>P0</th><th>Units / day</th><th>Output volume</th><th>Storage loads / program</th></tr></thead>
+          <tbody>${production.extractionColonies.map((colony) => `
+            <tr><td>${escapeHtml(colony.pilot)}</td><td>${escapeHtml(colony.system)} / ${escapeHtml(colony.planet)}</td><td>${escapeHtml(colony.resource)}</td><td>${formatIsk(colony.unitsPerDay)}</td><td>${colony.programVolumeM3 === null ? "—" : `${formatIsk(colony.programVolumeM3)} m³`}</td><td>${colony.storageLoadsPerProgram ?? "—"}</td></tr>
+          `).join("")}</tbody>
+        </table>
+      </div>
+      <h3>Recipe stages · SDE ${escapeHtml(piCatalog.release)}</h3>
+      <div class="table-scroll">
+        <table><thead><tr><th>Schematic</th><th>Output</th><th>Cycles / day</th><th>Processors</th><th>Compatible facility · base price</th></tr></thead>
+          <tbody>${production.stages.map((stage) => `
+            <tr><td>${escapeHtml(stage.name)}</td><td>${escapeHtml(stage.outputName)} · ${formatIsk(stage.producedUnits)}</td><td>${formatIsk(stage.cycles)}</td><td>${stage.processors === Infinity ? "Over 1-day capacity" : formatIsk(stage.processors)}</td><td>${stage.facility ? `${escapeHtml(stage.facility.name)} · ${stage.facility.basePrice === null ? "price unavailable" : `${formatIsk(stage.facility.basePrice)} ISK`}` : "Unavailable"}</td></tr>
+          `).join("")}</tbody>
+        </table>
+      </div>
+      <h3>Raw material balance · per day</h3>
+      <div class="table-scroll">
+        <table><thead><tr><th>Material</th><th>Required for target</th><th>Used at planned output</th><th>Available from extractors</th><th>Surplus / (shortfall)</th></tr></thead>
+          <tbody>${production.rawMaterials.map((material) => `
+            <tr><td>${escapeHtml(material.name)}</td><td>${formatIsk(material.requiredUnits)}</td><td>${formatIsk(material.actualRequiredUnits)}</td><td>${formatIsk(material.availableUnits)}</td><td>${formatIsk(material.surplusUnits)}</td></tr>
+          `).join("")}</tbody>
+        </table>
+      </div>
+      <h3>Pilot colony capacity</h3>
+      <div class="table-scroll">
+        <table><thead><tr><th>Pilot label</th><th>Extraction colonies</th><th>Factory colonies</th><th>Total / capacity</th></tr></thead>
+          <tbody>${production.pilotAllocations.map((pilot) => `
+            <tr><td>${escapeHtml(pilot.pilot)}</td><td>${pilot.extractionColonies}</td><td>${pilot.factoryColonies}</td><td>${pilot.totalColonies} / ${pilot.capacity}</td></tr>
+          `).join("")}</tbody>
+        </table>
+      </div>
+    </section>
+  `;
+}
+
+function buildPiChecklist(plan, production) {
+  return [
+    `MINEPIRE DESK · PI PLAN · ${plan.name}`,
+    `Factory hub: ${plan.hub} · ${plan.factoryPlanetType} planet`,
+    `Target: ${production.targetName} · ${production.targetProducedUnitsPerDay} units/day`,
+    `Recipe source: CCP SDE ${piCatalog.release} (build ${piCatalog.buildNumber})`,
+    `Pilots: ${plan.pilots.join(", ")}`,
+    "",
+    "EXTRACTION COLONIES",
+    ...production.extractionColonies.map((colony) =>
+      `- ${colony.pilot}: ${colony.system} / ${colony.planet} · ${colony.resource} · ${colony.cycles} cycles per ${plan.colonies.find((item) => item.planet === colony.planet && item.system === colony.system)?.programHours ?? "?"}h program · first-cycle yield ${plan.colonies.find((item) => item.planet === colony.planet && item.system === colony.system)?.firstCycleYield ?? "?"}`,
+    ),
+    "",
+    "FACTORY CHECKLIST AT THE HUB PLANET",
+    ...production.stages.map((stage) =>
+      `- Install ${stage.processors} ${stage.facility?.name ?? "eligible processor"} for ${stage.name}; run ${stage.cycles} cycles/day.`,
+    ),
+    `- Budget ${production.factoryColonyCount} factory colonies; ${production.additionalPilotsNeeded} additional pilot(s) needed at ${plan.maxColoniesPerPilot} colonies/pilot.`,
+    "",
+    "RAW INPUTS REQUIRED PER DAY",
+    ...production.rawMaterials.map((material) =>
+      `- ${material.name}: ${material.requiredUnits} units`,
+    ),
+    "",
+    "Estimates use user-entered extractor yields and static SDE recipes. Verify facilities, routes, taxes, and program settings in-game.",
+  ].join("\n");
+}
+
+function readSavedPiPlans() {
+  const stored = readLocal("pi-plans", []);
+  if (!Array.isArray(stored)) return [];
+  return stored.filter((plan) =>
+    plan
+    && typeof plan.id === "string"
+    && typeof plan.name === "string"
+    && typeof plan.hub === "string"
+    && Array.isArray(plan.pilots)
+    && Array.isArray(plan.colonies),
+  ).slice(0, 20);
+}
+
+function renderSavedPiPlans() {
+  const plans = readSavedPiPlans();
+  const container = document.querySelector("#pi-saved-plans");
+  document.querySelector("#dashboard-pi-count").textContent = formatIsk(plans.length);
+  if (!plans.length) {
+    container.innerHTML = '<p class="muted">No PI plans saved on this device.</p>';
+    return;
+  }
+  container.innerHTML = plans.map((plan) => `
+    <div class="saved-pi-plan">
+      <div><strong>${escapeHtml(plan.name)}</strong><span>${escapeHtml(plan.hub)} · ${plan.colonies.length} extraction colonies</span></div>
+      <div>
+        <button class="small-button" type="button" data-load-pi-plan="${escapeHtml(plan.id)}">Load</button>
+        <button class="small-button secondary" type="button" data-delete-pi-plan="${escapeHtml(plan.id)}">Delete</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+function restorePiPlan(plan) {
+  const form = document.querySelector("#pi-form");
+  currentPiPlanId = plan.id;
+  for (const [name, value] of Object.entries({
+    planName: plan.name,
+    hub: plan.hub,
+    targetTypeId: plan.targetTypeId,
+    factoryPlanetType: plan.factoryPlanetType,
+    targetUnitsPerDay: plan.targetUnitsPerDay,
+    pilots: plan.pilots.join("\n"),
+    maxColoniesPerPilot: plan.maxColoniesPerPilot,
+    processorsPerFactoryColony: plan.processorsPerFactoryColony,
+    haulingCapacityM3: plan.haulingCapacityM3,
+    regionId: plan.regionId,
+    marketCapPercent: plan.marketCapPercent,
+    additionalSetupCapital: plan.additionalSetupCapital,
+    dailyOperatingCosts: plan.dailyOperatingCosts,
+  })) {
+    if (form.elements.namedItem(name)) form.elements.namedItem(name).value = value;
+  }
+  renderPiColonies(plan.colonies);
+  document.querySelector("#pi-results").replaceChildren();
+  piChecklist = "";
+  document.querySelector("#copy-pi-checklist").disabled = true;
+  document.querySelector("#pi-status").textContent = `Loaded local plan "${plan.name}". Recalculate to refresh public market values.`;
+}
+
+document.querySelector("#save-pi-plan").addEventListener("click", () => {
+  try {
+    const plan = readPiPlan();
+    MinepirePiCalculations.calculatePiProduction(plan, piCatalog);
+    const savedPlans = readSavedPiPlans();
+    const id = plan.id || crypto.randomUUID();
+    const next = { ...plan, id };
+    const index = savedPlans.findIndex((saved) => saved.id === id);
+    if (index >= 0) savedPlans[index] = next;
+    else {
+      if (savedPlans.length >= 20) {
+        throw new Error("The local planner stores up to 20 plans. Delete one before saving another.");
+      }
+      savedPlans.unshift(next);
+    }
+    writeLocal("pi-plans", savedPlans);
+    currentPiPlanId = id;
+    renderSavedPiPlans();
+    renderDashboard();
+    document.querySelector("#pi-status").textContent =
+      `Saved "${plan.name}" on this device. Recalculate to refresh market data and results.`;
+  } catch (error) {
+    document.querySelector("#pi-status").textContent =
+      error.message || "Could not save this PI plan locally.";
+  }
+});
+
+document.querySelector("#pi-saved-plans").addEventListener("click", (event) => {
+  const loadButton = event.target.closest("button[data-load-pi-plan]");
+  const deleteButton = event.target.closest("button[data-delete-pi-plan]");
+  const id = loadButton?.dataset.loadPiPlan ?? deleteButton?.dataset.deletePiPlan;
+  if (!id) return;
+  const plans = readSavedPiPlans();
+  if (loadButton) {
+    const plan = plans.find((candidate) => candidate.id === id);
+    if (plan) restorePiPlan(plan);
+    return;
+  }
+  try {
+    writeLocal("pi-plans", plans.filter((plan) => plan.id !== id));
+    renderSavedPiPlans();
+    renderDashboard();
+    document.querySelector("#pi-status").textContent = "Local plan deleted.";
+  } catch {
+    document.querySelector("#pi-status").textContent = "Could not delete the local plan.";
+  }
+});
+
+document.querySelector("#copy-pi-checklist").addEventListener("click", async () => {
+  if (!piChecklist) return;
+  try {
+    await window.minepireDesk.copyMultibuy(piChecklist);
+    document.querySelector("#pi-status").textContent = "In-game checklist copied to the clipboard.";
+  } catch (error) {
+    document.querySelector("#pi-status").textContent =
+      error.message || "Could not copy the in-game checklist.";
+  }
 });
 
 document.querySelector("#session-form").addEventListener("submit", (event) => {
@@ -931,6 +1532,8 @@ function escapeHtml(value) {
 renderSessions();
 renderWatchlist();
 renderShoppingList();
+renderDashboard();
+renderSavedPiPlans();
 restoreNavigationSettings();
 restorePilotLabels();
 loadRattingBoard();

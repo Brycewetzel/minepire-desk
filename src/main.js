@@ -8,7 +8,9 @@ const {
   getNavigationRoute,
   getRattingBoard,
   getSystemRatting,
+  getUniverseTypeDetails,
 } = require("./esi");
+const { getPlanetaryCatalog } = require("./sde");
 
 function isTrustedRenderer(frame) {
   try {
@@ -36,6 +38,9 @@ registerTrustedHandler("esi:navigation-route", (origin, destination) =>
   getNavigationRoute(origin, destination));
 registerTrustedHandler("esi:ratting-board", () => getRattingBoard());
 registerTrustedHandler("esi:system-ratting", (name) => getSystemRatting(name));
+registerTrustedHandler("sde:planetary-catalog", () => getPlanetaryCatalog());
+registerTrustedHandler("esi:universe-type-details", (typeIds) =>
+  getUniverseTypeDetails(typeIds));
 registerTrustedHandler("clipboard:multibuy", (text) => {
   if (typeof text !== "string" || text.length > 20000 || text.includes("\0")) {
     throw new Error("The shopping list is invalid or too large to copy.");

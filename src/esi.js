@@ -107,6 +107,74 @@ async function resolveName(name, category) {
   return { entry: match, expiresAt: response.expiresAt };
 }
 
+async function getUniverseNames(typeIds) {
+  if (
+    !Array.isArray(typeIds)
+    || typeIds.length === 0
+    || typeIds.length > 500
+    || !typeIds.every((typeId) => Number.isSafeInteger(typeId) && typeId > 0)
+  ) {
+    throw new Error("Choose between 1 and 500 valid EVE item IDs.");
+  }
+
+  const uniqueIds = [...new Set(typeIds)].sort((left, right) => left - right);
+  return cached(`universe-names:${uniqueIds.join(",")}`, async () => {
+    const response = await fetchEsiJson("/universe/names/?datasource=tranquility", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(uniqueIds),
+    });
+    const names = new Map(
+      response.data
+        .filter((entry) => entry.category === "inventory_type")
+        .map((entry) => [entry.id, entry.name]),
+    );
+    return { value: names, expiresAt: response.expiresAt };
+  });
+}
+
+async function getUniverseTypeDetails(typeIds) {
+  if (
+    !Array.isArray(typeIds)
+    || typeIds.length === 0
+    || typeIds.length > 100
+    || !typeIds.every((typeId) => Number.isSafeInteger(typeId) && typeId > 0)
+  ) {
+    throw new Error("Choose between 1 and 100 valid EVE item IDs.");
+  }
+
+  const uniqueIds = [...new Set(typeIds)];
+  const details = [];
+  for (let start = 0; start < uniqueIds.length; start += 4) {
+    const batch = await Promise.all(uniqueIds.slice(start, start + 4).map(async (typeId) => {
+      const result = await cached(`universe-type:${typeId}`, async () => {
+        const response = await fetchEsiJson(
+          `/universe/types/${typeId}/?datasource=tranquility`,
+        );
+        if (
+          !response.data
+          || response.data.type_id !== typeId
+          || !Number.isFinite(response.data.volume)
+          || response.data.volume <= 0
+        ) {
+          throw new Error(`EVE ESI returned invalid volume data for item ${typeId}.`);
+        }
+        return {
+          value: {
+            typeId,
+            name: response.data.name,
+            volume: response.data.volume,
+          },
+          expiresAt: response.expiresAt,
+        };
+      });
+      return result;
+    }));
+    details.push(...batch);
+  }
+  return details;
+}
+
 function validateRegionId(regionId) {
   if (!Number.isSafeInteger(regionId) || !MARKET_REGIONS.has(regionId)) {
     throw new Error("Choose one of the supported EVE trade regions.");
@@ -494,4 +562,6 @@ module.exports = {
   getNavigationRoute,
   getRattingBoard,
   getSystemRatting,
+  getUniverseNames,
+  getUniverseTypeDetails,
 };

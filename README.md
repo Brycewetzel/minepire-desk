@@ -23,9 +23,9 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ---
 
-> **Project status:** Active development. The public [v0.3.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.3.0)
-> is an unsigned Windows preview with public ESI route planning and local
-> scan comparison.
+> **Project status:** Active development. The public [v0.4.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.4.0)
+> is an unsigned Windows preview with public ESI route planning, local scan
+> comparison, a local dashboard, and a recipe-backed PI planner.
 
 ## The current build
 
@@ -36,23 +36,41 @@ An early-stage Windows companion for EVE Online, styled to match
 | **Inventory Appraiser** | Paste an EVE inventory list to estimate buy cost or sell proceeds, then save an item shopping list and copy it for EVE Multibuy. | Official public EVE ESI + local list |
 | **Ratting Activity** | Browse systems by recent NPC kills or look up a system’s public activity. | Official public EVE ESI |
 | **Star Map & Intel** | Plot a shortest gate route, compare direct light-year range, review public route-system activity, and compare a pasted local scan with locally labeled pilots. | Official public EVE ESI + user-pasted/local data |
+| **Operations Dashboard** | Link to existing tools and summarize locally saved sessions, watchlist entries, and PI plans. | Local data only; no connected-pilot claims |
+| **Planetary Industry Planner** | Plan extractor supply and SDE-backed factory recipes; estimate output, facilities, storage, hauling, market-capped value, and payback. Save plans and copy an in-game checklist. | CCP SDE + public ESI + user-entered assumptions |
 | **Market Watchlist** | Save items and regions on this device and refresh their market results. | Local storage + public ESI |
 | **Ratting Session Log** | Record bounty, time, and kills; review estimated ISK/hour. | Local to this device |
 | **Buyback Calculator** | Estimate a payout from a quantity, price, and payout percentage. | User-entered values |
 | **Minepire Alliance** | A starting point for Minepire corporation and alliance information. | Static app content |
 
+### Planetary Industry Planner assumptions
+
+PI schematics and facility types are read from
+[CCP's EVE Static Data Export](https://sde.evetech.net/tranquility/latest/);
+public ESI resolves item names and volumes. The planner stores editable plans
+on the device, estimates extractor output from the first-cycle yield entered
+by the user, checks recipe inputs against that supply, and estimates factory
+capacity, storage visits, hauling, market-capped value, and payback.
+
+These are estimates, not in-game layouts or guaranteed sales. System and
+planet labels, extractor survey yields, factory hub, setup extras, and daily
+costs are user inputs. Facility selection respects the chosen factory planet
+class. The model does not simulate planet CPU/power, links, taxes, skills,
+routes, structure bonuses, or actual order fills. SDE catalog data is cached
+temporarily in memory; saved plans remain on the device.
+
 ### Planned, not available yet
 
 EVE SSO and private character/corporation data, corporation dashboards,
-industry and blueprint planning, longer-range market analysis, a game
-overlay, automatic updates, and signed installers are not implemented. The
-app does not access personal or corporation wallets.
+fitting and blueprint calculators, longer-range market analysis, a game
+overlay, automatic updates, and signed installers are not implemented. The app
+does not access personal or corporation wallets.
 
 The wider EVE tool genre also includes multi-pilot dashboards, corporation
 management, star maps and routes, fitting, PI, reactions, and production
-planning. Those are future possibilities, not claims about the current app.
-Minepire Desk uses the reference projects for broad product direction and
-builds its own Minepire-branded implementation.
+planning. Those are future possibilities, not claims about the current public
+app. Minepire Desk uses the reference projects for broad product direction
+and builds its own Minepire-branded implementation.
 
 ## A familiar Minepire look
 
@@ -85,7 +103,7 @@ GIFs with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
-The latest public release is v0.3.0, an unsigned preview. Build the portable
+The latest public release is v0.4.0, an unsigned preview. Build the portable
 Windows x64 package from source:
 
 1. Install [Node.js 20 or newer](https://nodejs.org/).
@@ -97,7 +115,7 @@ Windows x64 package from source:
    npm run dist:win
    ```
 
-4. Extract `dist/MinepireDesk-0.3.0-win-x64.zip` and run `Minepire Desk.exe`.
+4. Extract `dist/MinepireDesk-0.4.0-win-x64.zip` and run `Minepire Desk.exe`.
 
 In **Inventory Appraiser**, paste one item and quantity per line, choose a
 trade region, then select whether you are buying from sell orders or selling
@@ -118,6 +136,17 @@ with your trusted and watch-listed names. The scan paste is processed locally
 and is not sent to ESI or saved. Only the labels you choose to save are kept
 in local app storage. Unknown names are neutral, not automatically hostile.
 
+In **Planetary Industry Planner**, select a target product, factory hub and
+planet class, then add one extraction colony per P0 resource. Enter the first
+cycle yield shown in the in-game extractor survey, program duration, and
+storage capacity. The planner calculates recipe batches from the current CCP
+SDE and checks whether those colonies can supply the requested output. It
+estimates processor counts, compatible facilities, pilot colony capacity,
+storage loads, transport volume, market-capped daily value, setup capital, and
+payback. Hub and planet names are user labels, not validated locations. Market
+history and sampled orders are estimates, not guaranteed fills. Save plans
+locally and copy the checklist to use while setting up in-game.
+
 The app is unsigned, so Windows SmartScreen may show a warning. A portable
 build is a folder-based app, not an installer. User data is stored separately
 in the Windows app data directory.
@@ -130,11 +159,11 @@ npm start
 npm test
 ```
 
-Public ESI requests are made in Electron’s main process. The renderer can only
-call the narrowly exposed market, history, appraisal, route, and system-activity
-methods through the preload bridge. Clipboard access is limited to copying the
-shopping list. No EVE sign-in, wallet permission, remote script, or embedded
-website is used.
+Public ESI and official SDE requests are made in Electron’s main process. The
+renderer can only call narrowly exposed market, history, appraisal, route,
+system-activity, SDE-catalog, and item-volume methods through the preload
+bridge. Clipboard access is limited to copying local lists and the PI checklist.
+No EVE sign-in, wallet permission, remote script, or embedded website is used.
 
 ## Privacy and trust
 
@@ -187,19 +216,23 @@ future work, not supported targets today.
   unknown pilots neutrally.
 - [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
 
-### Next · Dashboard and local planning tools
+### 0.4.0 · Dashboard and PI planning
 
-- [ ] Add a home dashboard that links to existing tools and summarizes only
+- [x] Add a home dashboard that links to existing tools and summarizes only
   data the app actually has; do not imply that pilots or corporations are
   connected.
-- [ ] Build a planetary-industry (PI) planner with editable pilot capacity,
+- [x] Build a planetary-industry (PI) planner with editable pilot capacity,
   systems, planets, products, extractor cycles, facilities, and a chosen hub.
-- [ ] Show PI assumptions and outputs: estimated production, storage visits,
+- [x] Show PI assumptions and outputs: estimated production, storage visits,
   hauling needs, setup cost, daily value, and payback. Keep market caps and
   incomplete market coverage visible so thin orders are not presented as
   guaranteed revenue.
-- [ ] Add saved local plans, editable inputs, and a clear in-game checklist or
+- [x] Add saved local plans, editable inputs, and a clear in-game checklist or
   export. Validate calculations with focused tests before presenting totals.
+- [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
+
+### Next · Local fitting and industry calculators
+
 - [ ] Follow with local fitting and industry/blueprint calculators: explicit
   inputs, build-versus-buy estimates, material/reaction costs, and fitting
   statistics. Mark estimates and data freshness rather than implying an
