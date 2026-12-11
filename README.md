@@ -23,9 +23,9 @@ An early-stage Windows companion for EVE Online, styled to match
 
 ---
 
-> **Project status:** Active development. The public v0.1.0 release is an
-> unsigned Windows preview. The v0.2.0 source adds inventory appraisal and a
-> Multibuy shopping list; the updated binary is not released yet.
+> **Project status:** Active development. The public [v0.2.0 release](https://github.com/Brycewetzel/minepire-desk/releases/tag/v0.2.0)
+> is an unsigned Windows preview with inventory appraisal and a local
+> Multibuy shopping list.
 
 ## The current build
 
@@ -43,8 +43,9 @@ An early-stage Windows companion for EVE Online, styled to match
 ### Planned, not available yet
 
 EVE SSO and character data, industry and blueprint planning, longer-range
-market analysis, automatic updates, a signed installer, and paid activation
-are not implemented. The app does not access personal or corporation wallets.
+market analysis, a star map, fitting tools, automatic updates, and signed
+installers are not implemented. The app does not access personal or
+corporation wallets.
 
 The wider EVE tool genre also includes multi-pilot dashboards, corporation
 management, star maps and routes, fitting, PI, reactions, and production
@@ -83,8 +84,8 @@ GIFs with `python3 scripts/generate-market-pulse.py`.
 
 ## Download and run
 
-The latest public release is a v0.1.0 preview and does not include every
-feature listed above. Build the v0.2.0 portable Windows x64 package from source:
+The latest public release is v0.2.0, an unsigned preview. Build the portable
+Windows x64 package from source:
 
 1. Install [Node.js 20 or newer](https://nodejs.org/).
 2. Clone this repository and open its folder.
@@ -139,6 +140,81 @@ website is used.
 This repository is **public**. There is no `LICENSE` file yet, so the source
 is visible but is not currently licensed for public reuse. EVE Online and
 related materials remain the property of CCP hf.
+
+## Product roadmap and progress
+
+This roadmap is the progress check for the project: **[x] shipped in the
+latest public release**; **[ ] not shipped yet**. Checkboxes track released
+features, not work-in-progress or features that are only planned. Update them
+when the corresponding work is implemented, tested, and included in a release.
+The current scope is Windows desktop; mobile and other desktop platforms are
+future work, not supported targets today.
+
+### 0.2.0 · Public-data desktop foundation
+
+- [x] Windows x64 portable preview with the Minepire Desk desktop shell.
+- [x] Regional public-ESI market browser and 30-day market history chart.
+- [x] Public system activity lookup and ratting activity board.
+- [x] Local ratting session log, market watchlist, and buyback calculator.
+- [x] Inventory paste parser, sampled-order appraisal, and local Multibuy list.
+- [x] Publish the source and unsigned Windows ZIP with a SHA-256 checksum.
+
+### Next · Dashboard and local planning tools
+
+- [ ] Add a home dashboard that links to existing tools and summarizes only
+  data the app actually has; do not imply that pilots or corporations are
+  connected.
+- [ ] Build a planetary-industry (PI) planner with editable pilot capacity,
+  systems, planets, products, extractor cycles, facilities, and a chosen hub.
+- [ ] Show PI assumptions and outputs: estimated production, storage visits,
+  hauling needs, setup cost, daily value, and payback. Keep market caps and
+  incomplete market coverage visible so thin orders are not presented as
+  guaranteed revenue.
+- [ ] Add saved local plans, editable inputs, and a clear in-game checklist or
+  export. Validate calculations with focused tests before presenting totals.
+- [ ] Follow with local fitting and industry/blueprint calculators: explicit
+  inputs, build-versus-buy estimates, material/reaction costs, and fitting
+  statistics. Mark estimates and data freshness rather than implying an
+  in-game fit or live character data.
+
+### Account foundation · EVE SSO and pilot dashboard
+
+- [ ] Implement official EVE SSO authorization before adding private character
+  data. Request only the scopes required by the feature the player selects.
+- [ ] Provide per-pilot access review, token expiry and reauthorization
+  handling, logout/revoke controls, and clear connection status.
+- [ ] Store tokens using platform-provided secure storage where available;
+  never log or expose credentials or tokens to renderer content.
+- [ ] Document every requested scope, ESI endpoint, local data category, and
+  retention behavior. Keep the app useful when the player declines access.
+- [ ] After that foundation, add authorized pilot views for wallets, orders,
+  contracts, assets, skills, and net-worth history. Label data by pilot,
+  permission, update time, and whether a value is estimated.
+
+### Map, corporation tools, and overlay
+
+- [ ] Add a star map with system activity, routes, and jump-range tools, using
+  clearly identified public or user-supplied data.
+- [ ] Add local-scan paste and configurable intel alerts with visible data
+  sources; do not claim access to private intel channels unless the user
+  explicitly configures them.
+- [ ] Add corporation dashboards only for characters with the required EVE
+  permissions. Keep corporation data separate from personal pilot data and
+  explain access failures without silently hiding them.
+- [ ] Evaluate a configurable desktop overlay after map and alert features are
+  stable. Keep it separate from the EVE client and do not read or modify game
+  process memory or files.
+
+### Distribution and platform expansion
+
+- [ ] Improve release installation, update, and recovery flows; investigate
+  code signing so Windows users can verify the publisher and see fewer
+  SmartScreen warnings.
+- [ ] Test and package macOS and Linux desktop builds before calling them
+  supported.
+- [ ] Design a separate mobile experience for Android and iOS, including
+  secure storage and small-screen interaction; do not treat the current
+  Electron desktop package as a mobile build.
 
 ---
 
