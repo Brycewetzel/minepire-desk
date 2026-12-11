@@ -221,15 +221,25 @@ future work, not supported targets today.
 
 ### Map, corporation tools, and overlay
 
+**Delivered in v0.3.0**
+
+- [x] Public shortest-route visualization with ESI system coordinates,
+  security, and periodic system-kill activity.
+- [x] Manual ship/pod-kill thresholds, direct light-year range comparison,
+  and locally labeled pasted Local scans.
+
+**Still planned**
+
 - [ ] Expand the route view into a broader navigable star map with regions,
-  nearby systems, and additional route/jump tools, while keeping data sources
-  visible.
+  nearby-system browsing, map navigation, and additional route/jump tools.
+  Keep public, user-supplied, and calculated data clearly distinguished.
 - [ ] Add corporation dashboards only for characters with the required EVE
   permissions. Keep corporation data separate from personal pilot data and
-  explain access failures without silently hiding them.
+  explain missing permissions and access failures without silently hiding
+  them. This depends on the EVE SSO and secure token-storage foundation above.
 - [ ] Evaluate a configurable desktop overlay after map and alert features are
-  stable. Keep it separate from the EVE client and do not read or modify game
-  process memory or files.
+  stable. Keep it as a separate desktop window; do not inspect, read, or modify
+  the EVE client process or game files.
 
 ### Distribution and platform expansion
 
