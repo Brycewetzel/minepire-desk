@@ -1,5 +1,29 @@
-const { app, BrowserWindow, shell } = require("electron");
+const { app, BrowserWindow, ipcMain, session, shell } = require("electron");
 const path = require("node:path");
+const { fileURLToPath } = require("node:url");
+const { getMarketOrders, getRattingBoard, getSystemRatting } = require("./esi");
+
+function isTrustedRenderer(frame) {
+  try {
+    const url = new URL(frame.url);
+    return url.protocol === "file:" && fileURLToPath(url) === path.join(__dirname, "index.html");
+  } catch {
+    return false;
+  }
+}
+
+function registerEsiHandler(channel, handler) {
+  ipcMain.handle(channel, (event, ...args) => {
+    if (!isTrustedRenderer(event.senderFrame)) {
+      throw new Error("This request is not allowed from this page.");
+    }
+    return handler(...args);
+  });
+}
+
+registerEsiHandler("esi:market", (name, regionId) => getMarketOrders(name, regionId));
+registerEsiHandler("esi:ratting-board", () => getRattingBoard());
+registerEsiHandler("esi:system-ratting", (name) => getSystemRatting(name));
 
 function createWindow() {
   const window = new BrowserWindow({
@@ -17,6 +41,11 @@ function createWindow() {
     },
   });
 
+  window.webContents.on("will-navigate", (event, url) => {
+    if (!isTrustedRenderer({ url })) {
+      event.preventDefault();
+    }
+  });
   window.loadFile(path.join(__dirname, "index.html"));
 
   window.webContents.setWindowOpenHandler(({ url }) => {
@@ -29,6 +58,9 @@ function createWindow() {
 }
 
 app.whenReady().then(() => {
+  session.defaultSession.setPermissionRequestHandler((_webContents, _permission, callback) => {
+    callback(false);
+  });
   createWindow();
 
   app.on("activate", () => {

@@ -31,7 +31,7 @@
           <span>Buyback Calculator</span>
         </button>
         <button class="nav-item" data-view="watchlist">
-          <span>Market Watchlist</span>
+          <span>Market Browser</span>
         </button>
         <button class="nav-item" data-view="alliance">
           <span>Pilot &amp; Alliance</span>
@@ -56,16 +56,18 @@
           <p class="eyebrow">Minepire operations</p>
           <h1 id="view-title">Ratting Activity</h1>
         </div>
-        <div class="live-indicator"><span></span> Offline-safe tools</div>
+        <div class="live-indicator"><span></span> Public EVE data · No sign-in</div>
       </header>
 
       <section class="view active" id="ratting">
-        <div class="toolbar">
+        <form id="system-form" class="toolbar inline-form">
           <label>
-            Solar system
-            <input id="system-search" type="text" placeholder="Search system" />
+            Look up a solar system
+            <input id="system-search" name="system" type="search" placeholder="e.g. Rens" required />
           </label>
-        </div>
+          <button type="submit">Look up</button>
+          <button id="refresh-ratting" class="secondary" type="button">Refresh activity</button>
+        </form>
         <div class="card-grid">
           <article class="metric-card">
             <span>Hourly NPC kills</span>
@@ -83,12 +85,23 @@
             <small>System sample</small>
           </article>
         </div>
+        <p id="ratting-status" class="feed-status" role="status" aria-live="polite">
+          Loading public EVE activity…
+        </p>
         <article class="panel">
-          <h2>Regional ranking</h2>
-          <p class="muted">
-            Add a public EVE kill feed before release. Until then, this view does
-            not present fabricated live data.
-          </p>
+          <div class="panel-heading">
+            <div>
+              <h2>Top systems by NPC kills</h2>
+              <p class="muted">Recent activity from EVE's public ESI feed.</p>
+            </div>
+            <span id="ratting-updated" class="muted"></span>
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>System</th><th>NPC kills</th><th>Ship kills</th><th>Pod kills</th><th></th></tr></thead>
+              <tbody id="ratting-board"></tbody>
+            </table>
+          </div>
         </article>
       </section>
 
@@ -124,12 +137,38 @@
 
       <section class="view" id="watchlist">
         <div class="panel">
-          <h2>Market watchlist</h2>
-          <form id="watchlist-form" class="inline-form">
-            <input name="item" placeholder="Item name" required />
-            <button type="submit">Add</button>
+          <h2>Regional market browser</h2>
+          <p class="muted">Live public EVE order book data. No EVE sign-in required.</p>
+          <form id="market-form" class="market-form">
+            <label>
+              Item
+              <input name="item" type="search" minlength="2" maxlength="100" placeholder="e.g. Tritanium" required />
+            </label>
+            <label>
+              Region
+              <select name="regionId">
+                <option value="10000002">The Forge (Jita)</option>
+                <option value="10000043">Domain (Amarr)</option>
+                <option value="10000032">Sinq Laison (Dodixie)</option>
+                <option value="10000030">Heimatar (Rens)</option>
+                <option value="10000042">Metropolis (Hek)</option>
+              </select>
+            </label>
+            <button type="submit">Search market</button>
           </form>
-          <div id="watchlist-list" class="chip-list"></div>
+          <p id="market-status" class="feed-status" role="status" aria-live="polite">
+            Search an item to view recent regional orders.
+          </p>
+          <div id="market-result"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-heading">
+            <div>
+              <h2>Saved watchlist</h2>
+              <p class="muted">Stored locally on this device.</p>
+            </div>
+          </div>
+          <div id="watchlist-list" class="table-scroll"></div>
         </div>
       </section>
 
@@ -166,6 +205,7 @@
       </section>
     </main>
 
+    <script src="./calculations.js"></script>
     <script src="./app.js"></script>
   </body>
 </html>

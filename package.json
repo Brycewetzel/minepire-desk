@@ -7,11 +7,11 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist:win": "electron-builder --win nsis"
+    "dist:win": "electron-builder --win zip"
   },
   "devDependencies": {
-    "electron": "^37.2.6",
-    "electron-builder": "^26.0.12"
+    "electron": "^45.7.0",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.minepire.desk",
@@ -22,8 +22,8 @@
       "package.json"
     ],
     "win": {
-      "target": "nsis",
-      "artifactName": "MinepireDesk-${version}-Setup.${ext}"
+      "target": "zip",
+      "artifactName": "MinepireDesk-${version}-win-${arch}.${ext}"
     }
   }
 }
